@@ -93,7 +93,7 @@ function page_start(string $title, string $activeKey = ''): void
     echo '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>';
     echo '<link rel="icon" href="' . h(url('logo.png')) . '" type="image/png">';
     echo '<script src="https://cdn.tailwindcss.com"></script>';
-    echo '<link rel="stylesheet" href="' . h(url('style.css')) . '">';
+    echo '<link rel="stylesheet" href="' . h(url('style.css?v=2.0')) . '">';
     echo '</head>';
     echo '<body class="bg-slate-50">';
 
