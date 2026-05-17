@@ -24,11 +24,12 @@ if ($summaryQuarter === '' || !in_array($summaryQuarter, QUARTERS, true)) {
 }
 
 // Pull employee list + sheet status
-$where = "WHERE emp.role='employee' AND emp.is_active=1";
 $params = [];
 if ($u['role'] === 'manager') {
-    $where .= ' AND emp.manager_id = ?';
-    $params[] = (int)$u['id'];
+  $where = "WHERE emp.role='employee' AND emp.is_active=1 AND emp.manager_id = ?";
+  $params[] = (int)$u['id'];
+} else {
+  $where = "WHERE emp.role IN ('employee','manager') AND emp.is_active=1";
 }
 
 $sql =
@@ -94,6 +95,25 @@ foreach ($rows as $r) {
 }
 
 $pct = $eligible > 0 ? round(($done / $eligible) * 100.0, 2) : 0.0;
+
+// Employee achievement entry tracking
+$empAchievementStmt = $pdo->prepare(
+    "SELECT emp.id, emp.employee_code, emp.full_name,
+            COUNT(DISTINCT g.id) AS total_goals,
+            SUM(CASE WHEN (qa.actual_value IS NOT NULL OR qa.actual_date IS NOT NULL) THEN 1 ELSE 0 END) AS entered_goals
+     FROM users emp
+     LEFT JOIN goal_sheets gs ON gs.employee_id = emp.id AND gs.cycle_id = ?
+     LEFT JOIN goals g ON g.goal_sheet_id = gs.id
+     LEFT JOIN quarterly_achievements qa ON qa.goal_id = g.id AND qa.quarter = ?
+     WHERE emp.role = 'employee' AND emp.is_active = 1" . ($u['role'] === 'manager' ? " AND emp.manager_id = ?" : "") . "
+     GROUP BY emp.id ORDER BY emp.full_name"
+);
+if ($u['role'] === 'manager') {
+    $empAchievementStmt->execute([$cycleId, $summaryQuarter, (int)$u['id']]);
+} else {
+    $empAchievementStmt->execute([$cycleId, $summaryQuarter]);
+}
+$empAchievements = $empAchievementStmt->fetchAll();
 
 page_start('Completion Dashboard', 'completion');
 
@@ -186,6 +206,46 @@ page_start('Completion Dashboard', 'completion');
                 <?php [$lbl, $cls] = badge($cells[$qtr]); ?>
                 <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs <?= h($cls) ?>"><?= h($lbl) ?></span></td>
               <?php endforeach; ?>
+            </tr>
+          <?php endforeach; ?>
+        <?php endif; ?>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6 mt-6">
+  <div class="font-semibold text-slate-900 mb-4">Employee Achievement Entry Progress (<?= h($summaryQuarter) ?>)</div>
+  <div class="text-xs text-slate-400 mb-4">Tracks whether employees have entered actual achievements for their goals this quarter.</div>
+  <div class="overflow-x-auto">
+    <table class="min-w-full text-sm">
+      <thead class="bg-gray-50 text-xs uppercase text-gray-500">
+        <tr>
+          <th class="text-left px-4 py-3">Employee</th>
+          <th class="text-left px-4 py-3">Total Goals</th>
+          <th class="text-left px-4 py-3">Entries Made</th>
+          <th class="text-left px-4 py-3">Completion %</th>
+          <th class="text-left px-4 py-3">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php if (!$empAchievements): ?>
+          <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">No employees found.</td></tr>
+        <?php else: ?>
+          <?php foreach ($empAchievements as $ea): ?>
+            <?php
+              $totalGoals = (int)($ea['total_goals'] ?? 0);
+              $entriesCount = (int)($ea['entered_goals'] ?? 0);
+              $pctEntry = $totalGoals > 0 ? round(($entriesCount / $totalGoals) * 100.0, 0) : 0;
+              $statusBg = $pctEntry === 100 ? 'bg-green-100 text-green-700' : ($pctEntry > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700');
+              $statusText = $pctEntry === 100 ? 'Complete' : ($pctEntry > 0 ? 'In Progress' : 'Not Started');
+            ?>
+            <tr class="even:bg-gray-50 hover:bg-gray-50">
+              <td class="px-4 py-3 text-slate-900"><?= h((string)$ea['full_name']) ?></td>
+              <td class="px-4 py-3 text-slate-700"><?= h((string)$totalGoals) ?></td>
+              <td class="px-4 py-3 text-slate-700"><?= h((string)$entriesCount) ?></td>
+              <td class="px-4 py-3 font-medium text-slate-900"><?= h((string)$pctEntry) ?>%</td>
+              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs <?= h($statusBg) ?>"><?= h($statusText) ?></span></td>
             </tr>
           <?php endforeach; ?>
         <?php endif; ?>

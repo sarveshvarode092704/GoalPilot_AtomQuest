@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/notify.php';
 
 // Single async handler — all calls via ajax.php?action=...
 
@@ -406,6 +407,12 @@ try {
 
         audit_log($pdo, 'goal_sheet', (int)$sheet['id'], 'submitted', (int)$u['id'], ['status' => $sheet['status']], ['status' => 'submitted'], 'Goal sheet submitted');
 
+        // Notify manager
+        $managerId = $u['manager_id'] ?? null;
+        if ($managerId) {
+            notify_goal_submitted($pdo, (int)$managerId, (string)$u['full_name'], (int)$sheet['id']);
+        }
+
         ajax_ok([
             'message' => 'Goal sheet submitted for approval.',
             'status' => 'submitted',
@@ -542,6 +549,10 @@ try {
         $upd->execute([$reason, $sheetId]);
 
         audit_log($pdo, 'goal_sheet', (int)$sheetId, 'returned', (int)$u['id'], ['status' => 'submitted'], ['status' => 'returned'], $reason);
+
+        // Notify employee
+        notify_goal_returned($pdo, (int)$sheet['employee_id'], (string)$u['full_name'], $reason);
+
         ajax_ok(['message' => 'Sheet returned for rework.', 'status' => 'returned']);
     }
 
@@ -607,6 +618,9 @@ try {
         $upd2 = $pdo->prepare('UPDATE goal_sheets SET status=\'locked\' WHERE id=?');
         $upd2->execute([$sheetId]);
         audit_log($pdo, 'goal_sheet', (int)$sheetId, 'locked', (int)$u['id'], ['status' => 'approved'], ['status' => 'locked'], 'Sheet locked after approval');
+
+        // Notify employee
+        notify_goal_approved($pdo, (int)$sheet['employee_id'], (string)$u['full_name']);
 
         ajax_ok(['message' => 'Sheet approved and locked.', 'status' => 'locked']);
     }
@@ -715,6 +729,10 @@ try {
 
         $overall = calculate_overall_progress($pdo, (int)$goal['sheet_id'], $quarter);
 
+        if ($u['manager_id']) {
+            notify_checkin_updated($pdo, (int)$u['manager_id'], (string)$u['full_name'], (string)$goal['title'], $quarter);
+        }
+
         ajax_ok([
             'message' => 'Achievement saved.',
             'progress_score' => $progressScore,
@@ -749,7 +767,7 @@ try {
         }
 
         $stmt = $pdo->prepare(
-            'SELECT gs.id, gs.cycle_id, gs.status, emp.manager_id
+            'SELECT gs.id, gs.cycle_id, gs.status, emp.manager_id, emp.id AS employee_id
              FROM goal_sheets gs
              JOIN users emp ON emp.id = gs.employee_id
              WHERE gs.id = ? AND gs.cycle_id = ?
@@ -781,7 +799,33 @@ try {
 
         audit_log($pdo, 'goal_sheet', (int)$sheetId, 'checkin_comment_saved', (int)$u['id'], null, ['quarter' => $quarter], 'Manager check-in comment saved');
 
+        notify_manager_commented($pdo, (int)$sheet['employee_id'], (string)$u['full_name'], $quarter);
+
         ajax_ok(['message' => 'Comment saved.']);
+    }
+
+    // ------------------------------------------------------------
+    // NOTIFICATIONS
+    // ------------------------------------------------------------
+
+    if ($action === 'mark_notification_read') {
+        $u = current_user();
+        ajax_require_csrf();
+        $id = parse_int($_POST['id'] ?? null);
+        if (!$id) {
+            ajax_error('Invalid ID.');
+        }
+        $upd = $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?');
+        $upd->execute([$id, (int)$u['id']]);
+        ajax_ok(['message' => 'Notification marked as read.']);
+    }
+
+    if ($action === 'mark_all_notifications_read') {
+        $u = current_user();
+        ajax_require_csrf();
+        $upd = $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0');
+        $upd->execute([(int)$u['id']]);
+        ajax_ok(['message' => 'All notifications marked as read.']);
     }
 
     ajax_error('Unknown action.', 404);

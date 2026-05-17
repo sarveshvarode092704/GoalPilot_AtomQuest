@@ -90,10 +90,14 @@ function run_escalations(PDO $pdo, array $cycle, int $changedBy): array
                 continue;
             }
             $stmt = $pdo->prepare(
-                "SELECT gs.id AS sheet_id
-                 FROM goal_sheets gs
-                 LEFT JOIN checkin_comments c ON c.goal_sheet_id = gs.id AND c.quarter = ?
-                 WHERE gs.cycle_id = ? AND gs.status='locked' AND c.id IS NULL"
+              "SELECT gs.id AS sheet_id
+               FROM goal_sheets gs
+               JOIN goals g ON g.goal_sheet_id = gs.id
+               LEFT JOIN quarterly_achievements qa
+                 ON qa.goal_id = g.id AND qa.quarter = ?
+               WHERE gs.cycle_id = ? AND gs.status='locked'
+               GROUP BY gs.id
+               HAVING SUM(CASE WHEN qa.id IS NOT NULL AND (qa.actual_value IS NOT NULL OR qa.actual_date IS NOT NULL) THEN 1 ELSE 0 END) = 0"
             );
             $stmt->execute([$currentQuarter, $cycleId]);
             $targets = $stmt->fetchAll();
@@ -103,7 +107,7 @@ function run_escalations(PDO $pdo, array $cycle, int $changedBy): array
                     'trigger_event' => $event,
                     'trigger_days' => $days,
                     'quarter' => $currentQuarter,
-                ], 'Escalation triggered: check-in not done');
+              ], 'Escalation triggered: employee check-in not done');
                 $count++;
             }
         }

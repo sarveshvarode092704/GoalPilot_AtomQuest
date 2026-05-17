@@ -132,6 +132,7 @@ page_start('Audit Logs', 'audit');
           <th class="text-left px-4 py-3">Changed By</th>
           <th class="text-left px-4 py-3">Entity</th>
           <th class="text-left px-4 py-3">Action</th>
+          <th class="text-left px-4 py-3">IP</th>
           <th class="text-left px-4 py-3">Notes</th>
           <th class="text-left px-4 py-3">Old</th>
           <th class="text-left px-4 py-3">New</th>
@@ -154,6 +155,7 @@ page_start('Audit Logs', 'audit');
               </td>
               <td class="px-4 py-3 text-slate-700 whitespace-nowrap"><?= h((string)$r['entity_type']) ?> #<?= h((string)$r['entity_id']) ?></td>
               <td class="px-4 py-3 text-slate-900 font-medium"><?= h((string)$r['action']) ?></td>
+              <td class="px-4 py-3 text-slate-700 whitespace-nowrap"><?= h((string)($r['ip_address'] ?? '')) ?: '—' ?></td>
               <td class="px-4 py-3 text-slate-700 max-w-[280px]"><?= h((string)($r['notes'] ?? '')) ?></td>
               <td class="px-4 py-3 text-slate-700 max-w-[320px]">
                 <?php if ($old === '' || $old === 'null'): ?>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/functions.php';
 require_role(['admin', 'manager']);
 require_once __DIR__ . '/header.php';
+require_once __DIR__ . '/notify.php';
 
 $pdo = get_db();
 $cycle = get_active_cycle($pdo);
@@ -244,6 +245,9 @@ if (is_post()) {
             ]);
             recalc_sheet_weightage($pdo, (int)$sheet['id']);
             $pushed++;
+
+            // Trigger notification
+            notify_shared_goal_assigned($pdo, $empId, $title, (string)$current['full_name']);
         }
 
         audit_log($pdo, 'goal', $primaryGoalId, 'shared_goal_pushed', (int)$current['id'], null, [

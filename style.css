@@ -1,0 +1,530 @@
+/* ============================================================
+   GoalPilot — Atomberg-Inspired Dark Theme
+   Industrial-modern dark-tech: jet black, amber-gold accents
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+/* === DESIGN TOKENS === */
+:root {
+  --color-void:        #080808;
+  --color-surface:     #111111;
+  --color-surface-2:   #1A1A1A;
+  --color-surface-3:   #222222;
+  --color-border:      #2A2A2A;
+  --color-border-soft: #1E1E1E;
+
+  --color-amber:       #F5A623;
+  --color-amber-light: #FFB93E;
+  --color-amber-dark:  #D4891A;
+  --color-amber-muted: rgba(245, 166, 35, 0.12);
+  --color-amber-glow:  rgba(245, 166, 35, 0.25);
+
+  --color-text-primary:   #FFFFFF;
+  --color-text-secondary: rgba(255,255,255,0.65);
+  --color-text-tertiary:  rgba(255,255,255,0.35);
+  --color-text-inverse:   #080808;
+
+  --color-success:     #4CAF79;
+  --color-success-bg:  rgba(76, 175, 121, 0.12);
+  --color-warning:     #F5A623;
+  --color-danger:      #E05252;
+  --color-danger-bg:   rgba(224, 82, 82, 0.12);
+  --color-info:        #5B9CF6;
+  --color-info-bg:     rgba(91, 156, 246, 0.12);
+
+  --glow-amber-sm:  0 0 12px rgba(245, 166, 35, 0.25);
+  --glow-amber-md:  0 0 24px rgba(245, 166, 35, 0.35);
+
+  --font-display: 'DM Sans', system-ui, sans-serif;
+  --font-mono:    'Space Mono', monospace;
+}
+
+/* === GLOBAL RESET === */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  font-family: var(--font-display) !important;
+  background-color: var(--color-void) !important;
+  color: var(--color-text-secondary) !important;
+  background-image:
+    radial-gradient(ellipse 60% 40% at 20% 10%, rgba(245,166,35,0.03) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 30% at 80% 90%, rgba(245,166,35,0.02) 0%, transparent 50%);
+}
+
+/* === TAILWIND COLOR OVERRIDES — remap light → dark === */
+.bg-slate-50   { background-color: var(--color-void) !important; }
+.bg-white      { background-color: var(--color-surface) !important; }
+.bg-gray-50    { background-color: var(--color-surface-2) !important; }
+
+.text-slate-900 { color: var(--color-text-primary) !important; }
+.text-slate-800 { color: var(--color-text-primary) !important; }
+.text-slate-700 { color: var(--color-text-secondary) !important; }
+.text-slate-600 { color: var(--color-text-secondary) !important; }
+.text-slate-500 { color: var(--color-text-tertiary) !important; }
+.text-slate-400 { color: var(--color-text-tertiary) !important; }
+.text-gray-500  { color: var(--color-text-tertiary) !important; }
+.text-gray-600  { color: var(--color-text-secondary) !important; }
+.text-gray-700  { color: var(--color-text-secondary) !important; }
+
+/* === BORDERS === */
+.border-slate-200 { border-color: var(--color-border) !important; }
+.border-slate-300 { border-color: var(--color-border) !important; }
+.border-gray-300  { border-color: var(--color-border) !important; }
+.border-b         { border-color: var(--color-border) !important; }
+.border-t         { border-color: var(--color-border) !important; }
+
+/* === SIDEBAR — Atomberg dark surface with amber accents === */
+.gp-sidebar {
+  background: var(--color-surface) !important;
+  border-right: 1px solid var(--color-border) !important;
+}
+.gp-sidebar .gp-brand {
+  color: var(--color-amber) !important;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.gp-sidebar .gp-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  transition: all 0.15s ease;
+  position: relative;
+}
+.gp-sidebar .gp-nav-item:hover {
+  background: var(--color-amber-muted);
+  color: var(--color-amber);
+}
+.gp-sidebar .gp-nav-active {
+  background: var(--color-amber-muted) !important;
+  color: var(--color-amber) !important;
+  font-weight: 600;
+}
+.gp-sidebar .gp-nav-active::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 60%;
+  background: var(--color-amber);
+  border-radius: 0 4px 4px 0;
+}
+.gp-sidebar .gp-nav-disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* === TOPBAR === */
+.gp-topbar {
+  background: var(--color-surface) !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  backdrop-filter: blur(12px);
+}
+
+/* === CARDS === */
+.rounded-xl, .rounded-2xl {
+  border-color: var(--color-border) !important;
+}
+.shadow-sm {
+  box-shadow: 0 2px 8px rgba(0,0,0,0.5) !important;
+}
+.shadow-xl {
+  box-shadow: 0 8px 32px rgba(0,0,0,0.7) !important;
+}
+
+/* Card hover glow */
+.bg-white.rounded-xl:hover,
+div.bg-white.rounded-xl:hover {
+  border-color: rgba(245, 166, 35, 0.25) !important;
+  box-shadow: var(--glow-amber-sm), 0 4px 16px rgba(0,0,0,0.6) !important;
+}
+
+/* === BUTTONS — Amber primary === */
+.bg-indigo-600 {
+  background: var(--color-amber) !important;
+  color: var(--color-text-inverse) !important;
+}
+.bg-indigo-600:hover,
+.hover\:bg-indigo-700:hover {
+  background: var(--color-amber-light) !important;
+  box-shadow: var(--glow-amber-sm) !important;
+}
+.bg-indigo-700 {
+  background: var(--color-amber-dark) !important;
+}
+.text-indigo-600 {
+  color: var(--color-amber) !important;
+}
+.text-indigo-700,
+.hover\:text-indigo-700:hover {
+  color: var(--color-amber-light) !important;
+}
+.ring-indigo-500,
+.focus\:ring-indigo-500:focus {
+  --tw-ring-color: var(--color-amber) !important;
+}
+
+/* Secondary / outline buttons */
+.border.border-slate-300 {
+  border-color: var(--color-border) !important;
+  color: var(--color-text-secondary) !important;
+}
+.border.border-slate-300:hover,
+.hover\:bg-slate-50:hover {
+  background: var(--color-amber-muted) !important;
+  border-color: var(--color-amber) !important;
+  color: var(--color-amber) !important;
+}
+
+/* Green export button */
+.bg-green-600 {
+  background: var(--color-success) !important;
+  color: #fff !important;
+}
+.bg-green-600:hover,
+.hover\:bg-green-700:hover {
+  filter: brightness(1.15);
+}
+
+/* Logout button */
+a.bg-indigo-600 {
+  background: transparent !important;
+  border: 1.5px solid var(--color-border) !important;
+  color: var(--color-text-secondary) !important;
+}
+a.bg-indigo-600:hover {
+  border-color: var(--color-danger) !important;
+  color: var(--color-danger) !important;
+  background: var(--color-danger-bg) !important;
+}
+
+/* === FORM INPUTS === */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="date"],
+input[type="search"],
+select,
+textarea {
+  background: var(--color-surface) !important;
+  border: 1.5px solid var(--color-border) !important;
+  color: var(--color-text-primary) !important;
+  font-family: var(--font-display) !important;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--color-amber) !important;
+  box-shadow: 0 0 0 3px var(--color-amber-muted) !important;
+  outline: none !important;
+}
+input::placeholder, textarea::placeholder {
+  color: var(--color-text-tertiary) !important;
+}
+/* Fix select arrows in dark mode */
+select {
+  color-scheme: dark;
+}
+
+/* === TABLES === */
+table { border-collapse: collapse; }
+thead, thead tr, .bg-gray-50 thead {
+  background: var(--color-surface-2) !important;
+}
+thead th {
+  color: var(--color-amber) !important;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  font-size: 0.7rem;
+}
+tbody tr {
+  border-bottom: 1px solid var(--color-border-soft);
+  transition: background 0.12s ease;
+}
+tbody tr:hover,
+tr.hover\:bg-gray-50:hover,
+.even\:bg-gray-50:nth-child(even) {
+  background: var(--color-surface-2) !important;
+}
+td {
+  color: var(--color-text-secondary);
+}
+td.font-medium, td .font-medium {
+  color: var(--color-text-primary);
+}
+
+/* === STATUS BADGES === */
+.bg-green-100  { background: var(--color-success-bg) !important; }
+.text-green-700, .text-green-800 { color: var(--color-success) !important; }
+.bg-amber-100, .bg-yellow-100  { background: rgba(245,166,35,0.12) !important; }
+.text-amber-800, .text-yellow-800 { color: var(--color-amber) !important; }
+.bg-red-100    { background: var(--color-danger-bg) !important; }
+.text-red-600, .text-red-700, .text-red-800 { color: var(--color-danger) !important; }
+.bg-blue-100   { background: var(--color-info-bg) !important; }
+.text-blue-600, .text-blue-700 { color: var(--color-info) !important; }
+.bg-gray-100   { background: rgba(255,255,255,0.06) !important; }
+.text-gray-700.bg-gray-100, .bg-gray-100 + .text-gray-700 { color: var(--color-text-tertiary) !important; }
+.bg-purple-100 { background: rgba(168,85,247,0.12) !important; }
+.text-purple-700 { color: #c084fc !important; }
+
+/* Inline badge pills */
+.rounded-full.text-xs {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+/* === FLASH MESSAGES === */
+.bg-green-50 {
+  background: var(--color-success-bg) !important;
+  border-color: var(--color-success) !important;
+  color: var(--color-success) !important;
+}
+.bg-red-50 {
+  background: var(--color-danger-bg) !important;
+  border-color: var(--color-danger) !important;
+  color: var(--color-danger) !important;
+}
+.bg-amber-50 {
+  background: rgba(245,166,35,0.12) !important;
+  border-color: var(--color-amber) !important;
+  color: var(--color-amber) !important;
+}
+
+/* === PROGRESS BARS === */
+.bg-gray-200 {
+  background: var(--color-surface-3) !important;
+}
+.bg-indigo-500 {
+  background: linear-gradient(90deg, var(--color-amber-dark), var(--color-amber-light)) !important;
+  box-shadow: var(--glow-amber-sm);
+}
+
+/* === HEADINGS === */
+h1, .text-2xl, .text-3xl {
+  color: var(--color-text-primary) !important;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* === MODALS === */
+.bg-black\/50,
+div[class*="bg-black"] {
+  background: rgba(0, 0, 0, 0.75) !important;
+  backdrop-filter: blur(4px);
+}
+.bg-white.rounded-2xl,
+div.bg-white.rounded-2xl {
+  background: var(--color-surface-2) !important;
+  border: 1px solid var(--color-border) !important;
+}
+
+/* === METRIC NUMBERS (mono font) === */
+.text-3xl.font-bold,
+.text-2xl.font-bold {
+  font-family: var(--font-mono) !important;
+  color: var(--color-amber) !important;
+}
+
+/* === ANIMATIONS === */
+@keyframes amber-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 166, 35, 0.4); }
+  50%      { box-shadow: 0 0 0 8px rgba(245, 166, 35, 0); }
+}
+.pulse-amber { animation: amber-pulse 2s ease-in-out infinite; }
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+main { animation: fade-up 0.35s cubic-bezier(0, 0, 0.2, 1) both; }
+
+@keyframes progress-grow {
+  from { width: 0; }
+}
+
+/* === KPI CARDS (dashboard) === */
+.grid > .bg-white.rounded-xl {
+  transition: all 0.2s ease;
+}
+.grid > .bg-white.rounded-xl:hover {
+  transform: translateY(-2px);
+}
+
+/* === SCROLLBAR (dark) === */
+::-webkit-scrollbar { width: 8px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--color-void); }
+::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-amber-dark); }
+
+/* === SELECTION === */
+::selection {
+  background: var(--color-amber-muted);
+  color: var(--color-amber);
+}
+
+/* === SIDEBAR MOBILE OVERLAY === */
+#sidebarOverlay {
+  background: rgba(0, 0, 0, 0.7) !important;
+  backdrop-filter: blur(4px);
+}
+
+/* === CHECKBOX / RADIO === */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-amber);
+}
+
+/* === LINKS === */
+a.text-indigo-600:hover,
+a.hover\:text-indigo-700:hover {
+  color: var(--color-amber-light) !important;
+}
+
+/* === MOBILE HAMBURGER === */
+.text-slate-700 svg { stroke: var(--color-text-secondary); }
+
+/* === SIDEBAR SECTION HEADERS === */
+.gp-nav-section {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+  padding: 1rem 1rem 0.375rem 1rem;
+  margin-top: 0.25rem;
+}
+.gp-nav-section:first-child { margin-top: 0; }
+
+/* Nav item icons */
+.gp-nav-icon {
+  font-size: 1rem;
+  width: 1.25rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* === THEME TOGGLE BUTTON === */
+.gp-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1.5px solid var(--color-border);
+  background: transparent;
+  cursor: pointer;
+  font-size: 1.1rem;
+  transition: all 0.15s ease;
+}
+.gp-theme-toggle:hover {
+  border-color: var(--color-amber);
+  background: var(--color-amber-muted);
+  box-shadow: var(--glow-amber-sm);
+}
+
+/* ============================================================
+   LIGHT MODE OVERRIDES
+   ============================================================ */
+[data-theme="light"] {
+  --color-void:        #F5F5F0;
+  --color-surface:     #FFFFFF;
+  --color-surface-2:   #F9F8F5;
+  --color-surface-3:   #F1EFE8;
+  --color-border:      rgba(0,0,0,0.10);
+  --color-border-soft: rgba(0,0,0,0.05);
+
+  --color-amber:       #D4891A;
+  --color-amber-light: #F5A623;
+  --color-amber-dark:  #B87514;
+  --color-amber-muted: rgba(212, 137, 26, 0.10);
+  --color-amber-glow:  rgba(212, 137, 26, 0.15);
+
+  --color-text-primary:   #1A1A18;
+  --color-text-secondary: #5F5E5A;
+  --color-text-tertiary:  #888780;
+  --color-text-inverse:   #FFFFFF;
+
+  --color-success-bg:  rgba(76, 175, 121, 0.08);
+  --color-danger-bg:   rgba(224, 82, 82, 0.08);
+  --color-info-bg:     rgba(91, 156, 246, 0.08);
+
+  --glow-amber-sm:  0 0 8px rgba(212, 137, 26, 0.15);
+  --glow-amber-md:  0 0 16px rgba(212, 137, 26, 0.20);
+}
+
+[data-theme="light"] body {
+  background-color: var(--color-void) !important;
+  color: var(--color-text-secondary) !important;
+  background-image: none !important;
+}
+
+/* Light mode shadows */
+[data-theme="light"] .shadow-sm {
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08) !important;
+}
+[data-theme="light"] .shadow-xl {
+  box-shadow: 0 4px 16px rgba(0,0,0,0.1) !important;
+}
+
+/* Light card hover */
+[data-theme="light"] .bg-white.rounded-xl:hover,
+[data-theme="light"] div.bg-white.rounded-xl:hover {
+  border-color: rgba(212, 137, 26, 0.3) !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08) !important;
+}
+
+/* Light mode form inputs */
+[data-theme="light"] input[type="text"],
+[data-theme="light"] input[type="email"],
+[data-theme="light"] input[type="password"],
+[data-theme="light"] input[type="number"],
+[data-theme="light"] input[type="date"],
+[data-theme="light"] input[type="search"],
+[data-theme="light"] select,
+[data-theme="light"] textarea {
+  background: var(--color-surface) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text-primary) !important;
+}
+[data-theme="light"] select {
+  color-scheme: light;
+}
+
+/* Light mode table */
+[data-theme="light"] thead th {
+  color: var(--color-amber) !important;
+}
+[data-theme="light"] tbody tr:hover {
+  background: var(--color-surface-2) !important;
+}
+
+/* Light mode scrollbar */
+[data-theme="light"] ::-webkit-scrollbar-track { background: var(--color-void); }
+[data-theme="light"] ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); }
+[data-theme="light"] ::-webkit-scrollbar-thumb:hover { background: var(--color-amber); }
+
+/* Light mode badges — keep readable */
+[data-theme="light"] .bg-green-100  { background: rgba(76, 175, 121, 0.12) !important; }
+[data-theme="light"] .bg-red-100    { background: rgba(224, 82, 82, 0.10) !important; }
+[data-theme="light"] .bg-blue-100   { background: rgba(91, 156, 246, 0.10) !important; }
+[data-theme="light"] .bg-purple-100 { background: rgba(168,85,247,0.10) !important; }
+[data-theme="light"] .text-purple-700 { color: #7c3aed !important; }
+[data-theme="light"] .bg-gray-100   { background: rgba(0,0,0,0.04) !important; }
+
+/* Light mode metric numbers */
+[data-theme="light"] .text-3xl.font-bold,
+[data-theme="light"] .text-2xl.font-bold {
+  color: var(--color-amber) !important;
+}
+

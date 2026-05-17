@@ -444,7 +444,7 @@ page_start('Manage Users', $tab === 'departments' ? 'admin_departments' : 'admin
       <input type="hidden" name="tab" value="users">
       <div>
         <label class="block text-sm font-medium text-slate-700" for="role">Role</label>
-        <select id="role" name="role" class="mt-1 w-48 rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+        <select id="role" name="role" class="mt-1 w-full sm:w-48 rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
           <option value="">All</option>
           <?php foreach (['employee' => 'Employee', 'manager' => 'Manager', 'admin' => 'Admin'] as $k => $v): ?>
             <option value="<?= h($k) ?>" <?= $filterRole === $k ? 'selected' : '' ?>><?= h($v) ?></option>
@@ -453,7 +453,7 @@ page_start('Manage Users', $tab === 'departments' ? 'admin_departments' : 'admin
       </div>
       <div>
         <label class="block text-sm font-medium text-slate-700" for="department_id">Department</label>
-        <select id="department_id" name="department_id" class="mt-1 w-64 rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+        <select id="department_id" name="department_id" class="mt-1 w-full sm:w-64 rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
           <option value="">All</option>
           <?php foreach ($departments as $d): ?>
             <option value="<?= h((string)$d['id']) ?>" <?= ((string)$d['id'] === $filterDept) ? 'selected' : '' ?>><?= h((string)$d['name']) ?></option>
@@ -462,7 +462,7 @@ page_start('Manage Users', $tab === 'departments' ? 'admin_departments' : 'admin
       </div>
       <div>
         <label class="block text-sm font-medium text-slate-700" for="q">Search</label>
-        <input id="q" name="q" value="<?= h($q) ?>" class="mt-1 w-72 rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="Name / code / email">
+        <input id="q" name="q" value="<?= h($q) ?>" class="mt-1 w-full sm:w-72 rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="Name / code / email">
       </div>
       <div>
         <button class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700" type="submit">Filter</button>

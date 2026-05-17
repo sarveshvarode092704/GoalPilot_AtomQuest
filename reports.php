@@ -21,6 +21,7 @@ $statusFilter = (string)($_GET['status'] ?? '');
 $deptId = (int)($_GET['department_id'] ?? 0);
 $q = trim((string)($_GET['q'] ?? ''));
 $export = (int)($_GET['export'] ?? 0) === 1;
+$format = (string)($_GET['format'] ?? 'csv');
 
 if ($quarter !== 'Annual' && !in_array($quarter, QUARTERS, true)) {
     $quarter = 'Annual';
@@ -157,10 +158,8 @@ foreach ($rows as $r) {
 }
 
 if ($export) {
-    header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename="goalpilot_report_cycle_' . $cycleId . '.csv"');
-    $out = fopen('php://output', 'w');
-    fputcsv($out, [
+  $exportDate = (new DateTimeImmutable('today'))->format('Y-m-d');
+  $headers = [
         'Employee Code', 'Employee Name', 'Department', 'Manager',
         'Thrust', 'Goal', 'UoM', 'Target', 'Weightage',
         'Q1 Actual', 'Q1 Score',
@@ -168,7 +167,43 @@ if ($export) {
         'Q3 Actual', 'Q3 Score',
         'Q4 Actual', 'Q4 Score',
         'Weighted Overall',
-    ]);
+    ];
+  if ($format === 'excel') {
+      header("Content-Type: application/vnd.ms-excel; charset=utf-8");
+      header('Content-Disposition: attachment; filename="GoalPilot_Achievement_Report_' . $exportDate . '.xls"');
+      echo '<table border="1"><tr><th>' . implode('</th><th>', $headers) . '</th></tr>';
+      foreach ($rows as $r) {
+          $sid = (int)$r['sheet_id'];
+          $overall = $sheetOverall[$sid][$quarter] ?? $sheetOverall[$sid]['Annual'];
+          $target = format_uom_display((string)$r['uom_type'], $r['target_value'], $r['target_date']);
+          echo '<tr><td>' . implode('</td><td>', [
+              h((string)$r['employee_code']),
+              h((string)$r['employee_name']),
+              h((string)($r['department_name'] ?? '')),
+              h((string)($r['manager_name'] ?? '')),
+              h((string)$r['thrust_name']),
+              h((string)$r['goal_title']),
+              h((string)(UOM_TYPES[(string)$r['uom_type']] ?? (string)$r['uom_type'])),
+              h($target),
+              number_format((float)$r['weightage'], 2),
+              h(format_actual((string)$r['uom_type'], $r['q1_actual_value'], $r['q1_actual_date'])),
+              ($r['q1_score'] === null ? '' : number_format((float)$r['q1_score'], 2)),
+              h(format_actual((string)$r['uom_type'], $r['q2_actual_value'], $r['q2_actual_date'])),
+              ($r['q2_score'] === null ? '' : number_format((float)$r['q2_score'], 2)),
+              h(format_actual((string)$r['uom_type'], $r['q3_actual_value'], $r['q3_actual_date'])),
+              ($r['q3_score'] === null ? '' : number_format((float)$r['q3_score'], 2)),
+              h(format_actual((string)$r['uom_type'], $r['q4_actual_value'], $r['q4_actual_date'])),
+              ($r['q4_score'] === null ? '' : number_format((float)$r['q4_score'], 2)),
+              number_format((float)$overall, 2),
+          ]) . '</td></tr>';
+      }
+      echo '</table>';
+      exit;
+  }
+  header('Content-Type: text/csv; charset=utf-8');
+  header('Content-Disposition: attachment; filename="GoalPilot_Achievement_Report_' . $exportDate . '.csv"');
+    $out = fopen('php://output', 'w');
+    fputcsv($out, $headers);
 
     foreach ($rows as $r) {
         $sid = (int)$r['sheet_id'];
@@ -207,7 +242,7 @@ page_start('Reports', 'reports');
   <div class="font-semibold text-slate-900">Achievement Report</div>
   <div class="text-sm text-slate-500 mt-1">Filter by cycle, department, quarter, employee, and status. Export to CSV from the same filters.</div>
 
-  <form method="get" class="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+  <form method="get" class="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
     <div>
       <label class="block text-sm font-medium text-slate-700" for="cycle_id">Cycle</label>
       <select id="cycle_id" name="cycle_id" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
@@ -248,19 +283,23 @@ page_start('Reports', 'reports');
       </select>
     </div>
 
-    <div class="md:col-span-2">
+    <div class="sm:col-span-2 lg:col-span-2">
       <label class="block text-sm font-medium text-slate-700" for="q">Employee Search</label>
       <input id="q" name="q" value="<?= h($q) ?>" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="Name / code / email">
     </div>
 
-    <div class="flex items-end gap-2">
+    <div class="sm:col-span-2 lg:col-span-4 flex flex-wrap items-end gap-2 mt-2">
       <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">Apply</button>
       <?php
         $qs = $_GET;
         $qs['export'] = '1';
-        $exportUrl = 'reports.php?' . http_build_query($qs);
+        $qs['format'] = 'csv';
+        $csvUrl = 'reports.php?' . http_build_query($qs);
+        $qs['format'] = 'excel';
+        $excelUrl = 'reports.php?' . http_build_query($qs);
       ?>
-      <a class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50" href="<?= h(url($exportUrl)) ?>">Export CSV</a>
+      <a class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50" href="<?= h(url($csvUrl)) ?>">Export CSV</a>
+      <a class="px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-medium hover:bg-green-700" href="<?= h(url($excelUrl)) ?>">Export Excel</a>
     </div>
   </form>
 
@@ -273,8 +312,13 @@ page_start('Reports', 'reports');
     <div class="text-sm text-slate-500"><?= h((string)count($rows)) ?> goal row(s)</div>
   </div>
 
-  <div class="overflow-x-auto">
-    <table class="min-w-[1400px] w-full text-sm">
+  <!-- Dummy top scrollbar -->
+  <div class="overflow-x-auto" id="topScrollContainer">
+    <div style="height: 1px;" id="topScrollInner"></div>
+  </div>
+
+  <div class="overflow-x-auto pb-3" id="tableScrollContainer">
+    <table class="min-w-[1400px] w-full text-sm" id="reportsTable">
       <thead class="bg-gray-50 text-xs uppercase text-gray-500">
         <tr>
           <th class="text-left px-4 py-3">Emp Code</th>
@@ -333,6 +377,46 @@ page_start('Reports', 'reports');
     </table>
   </div>
 </div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const topContainer = document.getElementById("topScrollContainer");
+    const topInner = document.getElementById("topScrollInner");
+    const tableContainer = document.getElementById("tableScrollContainer");
+    const table = document.getElementById("reportsTable");
+
+    if (topContainer && topInner && tableContainer && table) {
+      // Sync widths so the top scrollbar matches the bottom one
+      const syncWidths = () => {
+        topInner.style.width = table.scrollWidth + "px";
+      };
+      
+      syncWidths();
+      window.addEventListener("resize", syncWidths);
+      // Re-sync after a brief delay in case fonts/layout take a moment
+      setTimeout(syncWidths, 100);
+
+      let isSyncingLeftScroll = false;
+      let isSyncingRightScroll = false;
+
+      topContainer.addEventListener("scroll", function() {
+        if (!isSyncingLeftScroll) {
+          isSyncingRightScroll = true;
+          tableContainer.scrollLeft = this.scrollLeft;
+        }
+        isSyncingLeftScroll = false;
+      });
+
+      tableContainer.addEventListener("scroll", function() {
+        if (!isSyncingRightScroll) {
+          isSyncingLeftScroll = true;
+          topContainer.scrollLeft = this.scrollLeft;
+        }
+        isSyncingRightScroll = false;
+      });
+    }
+  });
+</script>
 
 <?php
 page_end();
