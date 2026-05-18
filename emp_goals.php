@@ -96,7 +96,7 @@ function sheet_status_badge(string $status): array
   </button>
 </div>
 
-<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden hidden md:block">
   <div class="overflow-x-auto">
     <table class="min-w-full text-sm">
       <thead class="bg-gray-50 text-xs uppercase text-gray-500">
@@ -165,6 +165,69 @@ function sheet_status_badge(string $status): array
       </tbody>
     </table>
   </div>
+</div>
+
+<!-- Beautiful touch-friendly responsive mobile cards (Only visible on small screens under 768px) -->
+<div class="block md:hidden space-y-4">
+  <?php if (!$goals): ?>
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-8 text-center">
+      <div class="text-slate-900 font-semibold">No goals yet</div>
+      <div class="text-slate-500 text-sm mt-1">Start by adding your first goal.</div>
+      <?php if ($editable): ?>
+        <div class="mt-4">
+          <button class="w-full inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 shadow-sm" onclick="openGoalModal('add')">Add First Goal</button>
+        </div>
+      <?php endif; ?>
+    </div>
+  <?php else: ?>
+    <?php foreach ($goals as $idx => $g): ?>
+      <?php
+        $isShared = ((int)$g['is_shared'] === 1);
+        $uomType = (string)$g['uom_type'];
+        $targetDisplay = format_uom_display($uomType, $g['target_value'], $g['target_date']);
+      ?>
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 hover:border-amber-500/30 transition-all duration-150">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono bg-slate-900 text-slate-400 px-2 py-0.5 rounded border border-slate-800">#<?= ($idx + 1) ?></span>
+            <span class="text-xs font-semibold text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20"><?= h((string)$g['thrust_name']) ?></span>
+          </div>
+          <?php if ($isShared): ?>
+            <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Shared</span>
+          <?php endif; ?>
+        </div>
+
+        <div class="mb-3">
+          <h4 class="font-bold text-slate-900 text-sm"><?= h((string)$g['title']) ?></h4>
+          <?php if (!empty($g['description'])): ?>
+            <p class="text-xs text-slate-500 mt-1"><?= h((string)$g['description']) ?></p>
+          <?php endif; ?>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 bg-slate-900/40 p-2.5 rounded-lg border border-slate-800 text-xs mb-3">
+          <div>
+            <span class="text-slate-500 block mb-0.5 font-medium">UoM</span>
+            <span class="font-bold text-slate-300"><?= h(UOM_TYPES[$uomType] ?? $uomType) ?></span>
+          </div>
+          <div>
+            <span class="text-slate-500 block mb-0.5 font-medium">Target</span>
+            <span class="font-bold text-slate-300"><?= h($targetDisplay) ?></span>
+          </div>
+          <div>
+            <span class="text-slate-500 block mb-0.5 font-medium">Weightage</span>
+            <span class="font-black text-amber-500 font-mono"><?= h(number_format((float)$g['weightage'], 2)) ?>%</span>
+          </div>
+        </div>
+
+        <?php if ($editable): ?>
+          <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+            <button class="flex-1 text-center py-2 rounded-lg bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 text-xs font-bold border border-indigo-500/20 transition-all" onclick='openGoalModal("edit", <?= json_encode($g, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>)'>Edit</button>
+            <button class="flex-1 text-center py-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 text-xs font-bold border border-red-500/20 transition-all" onclick="deleteGoal(<?= h((string)$g['id']) ?>)">Delete</button>
+          </div>
+        <?php endif; ?>
+      </div>
+    <?php endforeach; ?>
+  <?php endif; ?>
 </div>
 
 <!-- Goal Modal -->

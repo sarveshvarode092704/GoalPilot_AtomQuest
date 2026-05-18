@@ -32,6 +32,67 @@ function start_secure_session(): void
 
 start_secure_session();
 
+// Start microsecond timer for request profiling
+$GLOBALS['gp_request_start'] = microtime(true);
+
+// Register shutdown function to calculate duration & simulated cost, and log to request_logs
+register_shutdown_function(function() {
+    try {
+        $start = $GLOBALS['gp_request_start'] ?? null;
+        if (!$start) return;
+        $duration = (int)round((microtime(true) - $start) * 1000); // in ms
+        
+        $url = $_SERVER['REQUEST_URI'] ?? '/';
+        $urlPath = parse_url($url, PHP_URL_PATH);
+        $urlQuery = parse_url($url, PHP_URL_QUERY);
+        $filename = basename($urlPath ?? '');
+        if ($filename === '') {
+            $filename = 'index.php';
+        }
+        $displayUrl = $filename . ($urlQuery ? '?' . $urlQuery : '');
+        
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        $userId = null;
+        if (session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION['user_id'])) {
+            $userId = (int)$_SESSION['user_id'];
+        }
+        $ip = request_ip();
+        
+        // Simulated API cost per request pricing tiers:
+        // Standard page load: $0.000150
+        // AJAX standard calls: $0.000350
+        // Database-heavy reports or audits: $0.000850
+        // Transactional cycle changes / sheet submissions: $0.001200
+        $cost = 0.00015000;
+        if (str_contains($displayUrl, 'ajax.php')) {
+            $action = $_GET['action'] ?? '';
+            if (in_array($action, ['submit_sheet', 'approve_sheet', 'return_sheet'])) {
+                $cost = 0.00120000;
+            } else {
+                $cost = 0.00035000;
+            }
+        } elseif (str_contains($displayUrl, 'reports.php') || str_contains($displayUrl, 'analytics.php') || str_contains($displayUrl, 'completion.php') || str_contains($displayUrl, 'audit.php')) {
+            $cost = 0.00085000;
+        }
+        
+        $pdo = get_db();
+        $stmt = $pdo->prepare(
+            'INSERT INTO request_logs (url, method, user_id, ip_address, response_time_ms, cost_usd)
+             VALUES (?, ?, ?, ?, ?, ?)'
+        );
+        $stmt->execute([
+            $displayUrl,
+            $method,
+            $userId,
+            $ip,
+            $duration,
+            $cost
+        ]);
+    } catch (Throwable $e) {
+        // Silently catch to prevent throwing fatal errors in shutdown phase
+    }
+});
+
 // ============================================================
 // Generic helpers
 // ============================================================

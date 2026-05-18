@@ -198,9 +198,13 @@ $flash = get_flash();
         document.getElementById('password').value = p;
       }
     </script>
-  </div>
 
-  <div class="footer"><?= h(APP_NAME) ?> — AtomQuest Hackathon 1.0</div>
+    <div style="margin-top: 1.25rem; padding: 0.75rem; border-radius: 12px; font-size: 0.75rem; border: 1px dashed var(--border); color: var(--text-3); text-align: center; line-height: 1.4;">
+      ⚠️ <strong style="color: var(--amber);">Disclaimer:</strong> This application is for testing/demo purposes only. All data displayed here is simulated.
+    </div>
+
+    <div class="footer">&copy; <?= date('Y') ?> GoalPilot. All rights reserved.</div>
+  </div>
 
 </body>
 </html>

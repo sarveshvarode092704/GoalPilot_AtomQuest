@@ -1,5 +1,5 @@
 -- ============================================================
--- GOALPILOT DATABASE SCHEMA
+-- GOALPILOT DATABASE SCHEMA (Unified Production Version)
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS goalpilot CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS departments (
     id          INT AUTO_INCREMENT PRIMARY KEY,
     name        VARCHAR(150) NOT NULL,
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 2. USERS
 CREATE TABLE IF NOT EXISTS users (
@@ -27,7 +27,21 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_users_department FOREIGN KEY (department_id) REFERENCES departments(id),
     CONSTRAINT fk_users_manager FOREIGN KEY (manager_id) REFERENCES users(id) ON DELETE SET NULL
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2B. PASSWORD RESET TOKENS (Welcome email / Set Password)
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    user_id     INT NOT NULL,
+    token       VARCHAR(100) NOT NULL UNIQUE,
+    expires_at  DATETIME NOT NULL,
+    used        TINYINT(1) NOT NULL DEFAULT 0,
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_prt_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_prt_user (user_id),
+    INDEX idx_prt_expires (expires_at),
+    INDEX idx_prt_used (used)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 3. GOAL CYCLES
 CREATE TABLE IF NOT EXISTS goal_cycles (
@@ -48,7 +62,7 @@ CREATE TABLE IF NOT EXISTS goal_cycles (
     created_by          INT,
     created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_goal_cycles_created_by FOREIGN KEY (created_by) REFERENCES users(id)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 4. THRUST AREAS
 CREATE TABLE IF NOT EXISTS thrust_areas (
@@ -57,7 +71,7 @@ CREATE TABLE IF NOT EXISTS thrust_areas (
     description TEXT,
     is_active   TINYINT(1) DEFAULT 1,
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 5. GOAL SHEETS
 CREATE TABLE IF NOT EXISTS goal_sheets (
@@ -77,7 +91,7 @@ CREATE TABLE IF NOT EXISTS goal_sheets (
     CONSTRAINT fk_goal_sheets_employee FOREIGN KEY (employee_id) REFERENCES users(id),
     CONSTRAINT fk_goal_sheets_cycle FOREIGN KEY (cycle_id) REFERENCES goal_cycles(id),
     CONSTRAINT fk_goal_sheets_approved_by FOREIGN KEY (approved_by) REFERENCES users(id)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 6. GOALS
 CREATE TABLE IF NOT EXISTS goals (
@@ -101,7 +115,7 @@ CREATE TABLE IF NOT EXISTS goals (
     CONSTRAINT fk_goals_thrust FOREIGN KEY (thrust_area_id) REFERENCES thrust_areas(id),
     CONSTRAINT fk_goals_parent FOREIGN KEY (parent_goal_id) REFERENCES goals(id) ON DELETE SET NULL,
     CONSTRAINT fk_goals_primary_owner FOREIGN KEY (primary_owner_id) REFERENCES users(id)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 7. QUARTERLY ACHIEVEMENTS
 CREATE TABLE IF NOT EXISTS quarterly_achievements (
@@ -117,7 +131,7 @@ CREATE TABLE IF NOT EXISTS quarterly_achievements (
     updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_goal_quarter (goal_id, quarter),
     CONSTRAINT fk_qa_goal FOREIGN KEY (goal_id) REFERENCES goals(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 8. MANAGER CHECK-IN COMMENTS
 CREATE TABLE IF NOT EXISTS checkin_comments (
@@ -130,7 +144,7 @@ CREATE TABLE IF NOT EXISTS checkin_comments (
     updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_checkin_comments_sheet FOREIGN KEY (goal_sheet_id) REFERENCES goal_sheets(id),
     CONSTRAINT fk_checkin_comments_manager FOREIGN KEY (manager_id) REFERENCES users(id)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 9. AUDIT TRAIL
 CREATE TABLE IF NOT EXISTS audit_logs (
@@ -145,9 +159,9 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     notes           TEXT NULL,
     created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_audit_changed_by FOREIGN KEY (changed_by) REFERENCES users(id)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 10. ESCALATION RULES (Bonus)
+-- 10. ESCALATION RULES
 CREATE TABLE IF NOT EXISTS escalation_rules (
     id              INT AUTO_INCREMENT PRIMARY KEY,
     rule_name       VARCHAR(150) NOT NULL,
@@ -158,4 +172,37 @@ CREATE TABLE IF NOT EXISTS escalation_rules (
     notify_hr       TINYINT(1) DEFAULT 0,
     is_active       TINYINT(1) DEFAULT 1,
     created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 11. SYSTEM NOTIFICATIONS
+CREATE TABLE IF NOT EXISTS notifications (
+    id          INT AUTO_INCREMENT PRIMARY KEY,
+    user_id     INT NOT NULL,
+    email       VARCHAR(255) NOT NULL,
+    event_type  VARCHAR(50) NOT NULL DEFAULT 'general',
+    subject     VARCHAR(500) NOT NULL,
+    body        TEXT NOT NULL,
+    sent        TINYINT(1) NOT NULL DEFAULT 0,
+    is_read     TINYINT(1) NOT NULL DEFAULT 0,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_user (user_id),
+    INDEX idx_event (event_type),
+    INDEX idx_created (created_at),
+    INDEX idx_is_read (is_read),
+    CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12. PERFORMANCE SERVER & API REQUEST LOGS
+CREATE TABLE IF NOT EXISTS request_logs (
+    id                INT AUTO_INCREMENT PRIMARY KEY,
+    url               VARCHAR(255) NOT NULL,
+    method            VARCHAR(10) NOT NULL,
+    user_id           INT NULL,
+    ip_address        VARCHAR(45) NULL,
+    response_time_ms  INT NOT NULL,
+    cost_usd          DECIMAL(12,8) NOT NULL DEFAULT 0.00000000,
+    created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_user (user_id),
+    INDEX idx_created (created_at),
+    CONSTRAINT fk_request_logs_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

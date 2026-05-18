@@ -23,6 +23,10 @@ function nav_items(string $role, ?array $cycle): array
             ['key' => 'emp_goals', 'label' => 'My Goal Sheet', 'href' => 'emp_goals.php', 'enabled' => true],
             ['section' => 'TRACKING'],
             ['key' => 'emp_checkin', 'label' => 'Quarterly Check-In', 'href' => 'emp_checkin.php', 'enabled' => in_array($window, QUARTERS, true)],
+            ['section' => 'INSIGHTS'],
+            ['key' => 'leaderboard', 'label' => 'Leaderboard', 'href' => 'leaderboard.php', 'enabled' => true],
+            ['section' => 'HELP'],
+            ['key' => 'user_guide', 'label' => 'User Guide', 'href' => 'user_guide.php', 'enabled' => true],
         ];
     }
 
@@ -37,6 +41,9 @@ function nav_items(string $role, ?array $cycle): array
             ['section' => 'REPORTS'],
             ['key' => 'reports', 'label' => 'Reports', 'href' => 'reports.php', 'enabled' => true],
             ['key' => 'completion', 'label' => 'Completion', 'href' => 'completion.php', 'enabled' => true],
+            ['key' => 'leaderboard', 'label' => 'Leaderboard', 'href' => 'leaderboard.php', 'enabled' => true],
+            ['section' => 'HELP'],
+            ['key' => 'user_guide', 'label' => 'User Guide', 'href' => 'user_guide.php', 'enabled' => true],
         ];
     }
 
@@ -53,10 +60,13 @@ function nav_items(string $role, ?array $cycle): array
         ['section' => 'REPORTS & ANALYTICS'],
         ['key' => 'reports', 'label' => 'Reports', 'href' => 'reports.php', 'enabled' => true],
         ['key' => 'completion', 'label' => 'Completion', 'href' => 'completion.php', 'enabled' => true],
+        ['key' => 'leaderboard', 'label' => 'Leaderboard', 'href' => 'leaderboard.php', 'enabled' => true],
         ['key' => 'audit', 'label' => 'Audit Logs', 'href' => 'audit.php', 'enabled' => true],
         ['key' => 'analytics', 'label' => 'Analytics', 'href' => 'analytics.php', 'enabled' => true],
         ['section' => 'SYSTEM'],
         ['key' => 'escalation', 'label' => 'Escalation Rules', 'href' => 'escalation.php', 'enabled' => true],
+        ['section' => 'HELP'],
+        ['key' => 'user_guide', 'label' => 'User Guide', 'href' => 'user_guide.php', 'enabled' => true],
     ];
 }
 
@@ -102,16 +112,16 @@ function page_start(string $title, string $activeKey = ''): void
     // Mobile overlay
     echo '<div id="sidebarOverlay" class="fixed inset-0 bg-black/50 z-40 hidden" aria-hidden="true"></div>';
 
-    // Sidebar
-    echo '<aside id="sidebar" class="gp-sidebar fixed z-50 inset-y-0 left-0 w-64 transform -translate-x-full md:translate-x-0 md:fixed transition-transform duration-200">';
+    // Sidebar (with flex column layout to stick disclaimer at the bottom)
+    echo '<aside id="sidebar" class="gp-sidebar fixed z-50 inset-y-0 left-0 w-64 transform -translate-x-full md:translate-x-0 md:fixed transition-transform duration-200 flex flex-col h-screen">';
 
     // Logo + brand
-    echo '  <div class="h-16 flex items-center gap-3 px-4 border-b" style="border-color:var(--color-border)">';
+    echo '  <div class="h-16 flex items-center gap-3 px-4 border-b shrink-0" style="border-color:var(--color-border)">';
     echo '    <img src="' . h(url('logo.png')) . '" alt="GoalPilot" style="width:32px;height:32px;border-radius:8px">';
     echo '    <div class="gp-brand text-lg">' . h(APP_NAME) . '</div>';
     echo '  </div>';
 
-    echo '  <nav class="px-2 py-3 space-y-0.5 overflow-y-auto" style="max-height:calc(100vh - 64px)">';
+    echo '  <nav class="px-2 py-3 space-y-0.5 flex-1 overflow-y-auto">';
 
     foreach (nav_items((string)($u['role'] ?? 'employee'), $cycle) as $item) {
         // Section header
@@ -133,6 +143,13 @@ function page_start(string $title, string $activeKey = ''): void
     }
 
     echo '  </nav>';
+    
+    // Persistent Testing/Demo Disclaimer Banner
+    echo '  <div class="p-4 border-t border-slate-800 text-center text-xs bg-black/15 select-none shrink-0" style="border-color:var(--color-border);">';
+    echo '    <span class="text-amber-500 font-bold block mb-1">⚠️ DEMO ENVIRONMENT</span>';
+    echo '    <span style="color:var(--color-text-tertiary)">This data is for testing/demo purposes only.</span>';
+    echo '  </div>';
+
     echo '</aside>';
 
     // Main column

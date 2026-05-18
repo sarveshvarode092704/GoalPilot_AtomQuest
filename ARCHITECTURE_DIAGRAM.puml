@@ -1,0 +1,395 @@
+@startuml GoalPilot_Architecture
+!theme plain
+title GoalPilot - Goal Setting & Tracking Portal - Detailed System Architecture
+
+' ============================================================
+' USERS / ACTORS
+' ============================================================
+actor "👤 Employee" as EMP
+actor "👥 Manager" as MGR
+actor "🛡️ Admin/HR" as ADM
+actor "⏰ Scheduler\n(Cron Jobs)" as CRON
+
+' ============================================================
+' PRESENTATION LAYER - ENHANCED
+' ============================================================
+package "🖥️ WEB INTERFACE (Frontend - Tailwind + Chart.js)" {
+    component [Login Page\n(bcrypt validation)] as UI_Auth
+    component [Employee Portal\n• Goal Management\n• Achievement Tracking\n• Progress Charts] as UI_Emp
+    component [Manager Portal\n• Team Goals\n• Approvals\n• Check-in Comments] as UI_Mgr
+    component [Admin Dashboard\n• Cycle Config\n• User Management\n• Thrust Areas\n• Escalations] as UI_Admin
+    component [Reports Dashboard\n• Team/Org Reports\n• CSV Export\n• Analytics Charts] as UI_Reports
+}
+
+' ============================================================
+' API / MIDDLEWARE LAYER
+' ============================================================
+package "🔌 API & ROUTING (PHP Router)" {
+    component [Authentication\nEndpoints] as API_Auth
+    component [Goal Management\nEndpoints] as API_Goals
+    component [Achievement\nEndpoints] as API_Achieve
+    component [Workflow/Approval\nEndpoints] as API_Workflow
+    component [Reporting\nEndpoints] as API_Reports
+    component [Admin Config\nEndpoints] as API_Admin
+    component [Escalation\nEndpoints] as API_Escalation
+}
+
+' ============================================================
+' SECURITY & VALIDATION LAYER - ENHANCED
+' ============================================================
+package "🔒 SECURITY & VALIDATION" {
+    component [Authentication\n(bcrypt, sessions)] as SEC_Auth
+    component [CSRF Token\nValidation] as SEC_CSRF
+    component [XSS Protection\n(output escaping)] as SEC_XSS
+    component [SQL Injection\nPrevention\n(PDO prepared)] as SEC_SQL
+    component [Role-Based\nAccess Control\n(RBAC)] as SEC_RBAC
+    component [Input\nValidation &\nSanitization] as SEC_Input
+}
+
+' ============================================================
+' BUSINESS LOGIC LAYER - DETAILED
+' ============================================================
+package "⚙️ BUSINESS LOGIC SERVICES (PHP 8.x)" {
+    
+    package "Goal Services" {
+        component [Goal Sheet\nManagement] as BL_GoalSheet
+        component [Goal CRUD\n(max 8 goals)] as BL_GoalCRUD
+        component [Goal Validation\n(weightage, UoM)] as BL_GoalValidate
+        component [Goal Status\nWorkflow] as BL_GoalStatus
+    }
+    
+    package "Achievement & Scoring" {
+        component [Quarterly\nAchievement Entry] as BL_AchEntry
+        component [UoM Scoring\nEngine] as BL_Scoring
+        component [Score Formulas:\n• Min: (A/T)×100\n• Max: (T/A)×100\n• Timeline\n• Zero-Goal] as BL_Formulas
+        component [Weighted Overall\nScore Calculator] as BL_Overall
+    }
+    
+    package "Workflow & Approvals" {
+        component [Manager Review\nLogic] as BL_ManagerReview
+        component [Approval/Return\nHandler] as BL_Approval
+        component [Shared Goal\nMapping] as BL_SharedGoal
+        component [Status State\nMachine] as BL_StateMachine
+    }
+    
+    package "Reporting & Analytics" {
+        component [Team Report\nAggregation] as BL_TeamReport
+        component [Org-wide Report\nAggregation] as BL_OrgReport
+        component [CSV Export\nGenerator] as BL_CSVExport
+        component [Chart Data\nBuilder] as BL_ChartData
+    }
+    
+    package "Escalation Engine" {
+        component [Rule Evaluator\n(not submitted,\nnot approved,\nno check-in)] as BL_RuleEval
+        component [Escalation\nLog Creator] as BL_EscLog
+        component [Notification\nGenerator] as BL_NotifGen
+    }
+    
+    package "Audit & Compliance" {
+        component [Action Logger\n(all changes)] as BL_Logger
+        component [Old/New Value\nTracker] as BL_ValueTracker
+        component [IP & Timestamp\nRecorder] as BL_Timestamp
+        component [Audit Report\nBuilder] as BL_AuditReport
+    }
+}
+
+' ============================================================
+' CACHING LAYER (Optional)
+' ============================================================
+package "💾 CACHING (Session + Array)" {
+    component [User Session\nCache] as CACHE_Session
+    component [Goal Cycle\nCache] as CACHE_Cycle
+}
+
+' ============================================================
+' DATA LAYER - DETAILED
+' ============================================================
+package "🗄️ DATABASE (MySQL 8.x - PDO)" {
+    
+    database [Users\n(id, name, role,\npass_hash, dept_id)] as DB_Users
+    
+    database [Departments\n(id, name, desc)] as DB_Depts
+    
+    database [Goal Cycles\n(id, name,\ngoal_window_start/end\nQ1-Q4_window_dates)] as DB_Cycles
+    
+    database [Thrust Areas\n(id, cycle_id,\nname, target)] as DB_Thrust
+    
+    database [Goal Sheets\n(id, user_id,\ncycle_id, status,\ncreated_at,\nsubmitted_at)] as DB_GoalSheets
+    
+    database [Goals\n(id, sheet_id,\ntitle, description,\nweight, target,\nUoM_type, status)] as DB_Goals
+    
+    database [Quarterly Achievements\n(id, goal_id,\nquarter, actual,\nscore, date_of_entry,\nstatus, notes)] as DB_Achievements
+    
+    database [Check-in Comments\n(id, achievement_id,\nmanager_id,\ncomment, created_at)] as DB_Checkins
+    
+    database [Shared Goals Mapping\n(id, goal_id,\nprimary_owner_id,\nlinked_user_id,\nweightage)] as DB_SharedGoals
+    
+    database [Escalation Rules\n(id, cycle_id,\ncondition, threshold,\naction)] as DB_EscRules
+    
+    database [Escalation Logs\n(id, user_id,\ncycle_id, rule_id,\ntriggered_at, status)] as DB_EscLogs
+    
+    database [Notifications\n(id, user_id,\ntype, is_read,\ncreated_at)] as DB_Notifications
+    
+    database [Audit Logs\n(id, user_id,\naction, table_name,\nold_value, new_value,\nip_address, timestamp)] as DB_Audit
+}
+
+' ============================================================
+' EXTERNAL INTEGRATIONS & CRON
+' ============================================================
+package "🌐 EXTERNAL & AUTOMATED" {
+    component [Escalation\nCron Job\n(/cron/run_escalations.php)] as EXT_Cron
+    component [Azure AD SSO\n(Future)] as EXT_Azure
+    component [Email Service\n(Future)] as EXT_Email
+    component [Teams Webhook\n(Future)] as EXT_Teams
+}
+
+' ============================================================
+' FLOWS: USERS TO PRESENTATION
+' ============================================================
+EMP --> UI_Auth : 1. Login
+MGR --> UI_Auth : 1. Login
+ADM --> UI_Auth : 1. Login
+
+EMP --> UI_Emp : Access Portal
+MGR --> UI_Mgr : Access Portal
+ADM --> UI_Admin : Access Portal
+
+EMP --> UI_Reports : View Progress
+MGR --> UI_Reports : View Team Reports
+ADM --> UI_Reports : View Org Reports
+
+' ============================================================
+' FLOWS: PRESENTATION TO API
+' ============================================================
+UI_Auth --> API_Auth : POST /login
+UI_Emp --> API_Goals : GET/POST Goals
+UI_Emp --> API_Achieve : POST Achievements
+UI_Mgr --> API_Workflow : GET Goals, POST Approval
+UI_Admin --> API_Admin : CRUD Cycles, Users
+UI_Reports --> API_Reports : GET Reports
+
+' ============================================================
+' FLOWS: API TO SECURITY
+' ============================================================
+API_Auth --> SEC_Auth : Verify Credentials
+API_Auth --> SEC_CSRF : Generate Token
+API_Goals --> SEC_RBAC : Check Employee Role
+API_Goals --> SEC_Input : Validate Goal Data
+API_Workflow --> SEC_RBAC : Check Manager Role
+API_Admin --> SEC_RBAC : Check Admin Role
+API_Reports --> SEC_RBAC : Check Report Access
+
+API_Goals --> SEC_SQL : Prepared Statements
+API_Achieve --> SEC_SQL : Prepared Statements
+API_Workflow --> SEC_SQL : Prepared Statements
+
+' ============================================================
+' FLOWS: SECURITY TO BUSINESS LOGIC
+' ============================================================
+SEC_Auth --> BL_GoalSheet : Authenticated User
+SEC_RBAC --> BL_ManagerReview : Manager Verified
+SEC_RBAC --> BL_TeamReport : Role Permissions
+
+' ============================================================
+' FLOWS: BUSINESS LOGIC - GOAL WORKFLOW
+' ============================================================
+BL_GoalSheet --> BL_GoalCRUD : CRUD Operations
+BL_GoalCRUD --> BL_GoalValidate : Validate Rules
+BL_GoalValidate --> BL_GoalStatus : Update Status
+BL_GoalStatus --> BL_Logger : Log Changes
+
+' ============================================================
+' FLOWS: BUSINESS LOGIC - APPROVAL WORKFLOW
+' ============================================================
+BL_GoalSheet --> BL_ManagerReview : Manager Reviews
+BL_ManagerReview --> BL_Approval : Approve/Return
+BL_Approval --> BL_GoalStatus : Update Status
+BL_Approval --> BL_ValueTracker : Track Changes
+BL_ValueTracker --> BL_Logger : Log to Audit
+
+' ============================================================
+' FLOWS: BUSINESS LOGIC - ACHIEVEMENT & SCORING
+' ============================================================
+BL_AchEntry --> BL_Scoring : Calculate Score
+BL_Scoring --> BL_Formulas : Apply Formula
+BL_Formulas --> BL_Overall : Aggregate Score
+BL_Overall --> BL_Logger : Log Achievement
+
+' ============================================================
+' FLOWS: BUSINESS LOGIC - SHARED GOALS
+' ============================================================
+BL_SharedGoal --> BL_AchEntry : Sync Actuals
+BL_SharedGoal --> BL_Logger : Log Sync
+
+' ============================================================
+' FLOWS: BUSINESS LOGIC - REPORTING
+' ============================================================
+BL_TeamReport --> BL_ChartData : Build Charts
+BL_OrgReport --> BL_ChartData : Build Charts
+BL_TeamReport --> BL_CSVExport : Generate CSV
+BL_OrgReport --> BL_CSVExport : Generate CSV
+BL_CSVExport --> BL_Logger : Log Export
+
+' ============================================================
+' FLOWS: BUSINESS LOGIC - ESCALATION
+' ============================================================
+BL_RuleEval --> BL_EscLog : Create Log Entry
+BL_EscLog --> BL_NotifGen : Generate Alert
+BL_NotifGen --> BL_Logger : Log Event
+
+' ============================================================
+' FLOWS: BUSINESS LOGIC TO DATABASE
+' ============================================================
+BL_GoalCRUD --> DB_GoalSheets : CRUD
+BL_GoalCRUD --> DB_Goals : CRUD
+BL_GoalValidate --> DB_Cycles : Read Config
+BL_GoalStatus --> DB_Goals : Update Status
+BL_Approval --> DB_GoalSheets : Update Status
+BL_AchEntry --> DB_Achievements : Save Entry
+BL_Scoring --> DB_Achievements : Update Score
+BL_Overall --> DB_Achievements : Read All
+BL_TeamReport --> DB_Goals : Aggregate
+BL_TeamReport --> DB_Achievements : Aggregate
+BL_OrgReport --> DB_Goals : Aggregate
+BL_OrgReport --> DB_Achievements : Aggregate
+BL_SharedGoal --> DB_SharedGoals : Manage Mapping
+BL_RuleEval --> DB_EscRules : Read Rules
+BL_EscLog --> DB_EscLogs : Write Logs
+BL_NotifGen --> DB_Notifications : Create Records
+BL_Logger --> DB_Audit : Write Logs
+SEC_Auth --> DB_Users : Lookup User
+
+' ============================================================
+' FLOWS: CACHING
+' ============================================================
+API_Auth --> CACHE_Session : Store Session
+SEC_Auth --> CACHE_Session : Retrieve Session
+BL_GoalSheet --> CACHE_Cycle : Cache Cycle Data
+
+' ============================================================
+' FLOWS: CRON & EXTERNAL
+' ============================================================
+CRON --> EXT_Cron : Trigger Escalations
+EXT_Cron --> BL_RuleEval : Run Rule Check
+BL_NotifGen -.-> EXT_Email : (Future) Send Email
+BL_NotifGen -.-> EXT_Teams : (Future) Post Alert
+SEC_Auth -.-> EXT_Azure : (Future) SSO
+
+' ============================================================
+' KEY WORKFLOWS
+' ============================================================
+
+note right of BL_GoalSheet
+    **Goal Setting Workflow**
+    1. Employee creates sheet
+    2. Adds goals (≤8)
+    3. Sets weightage (≥10%)
+    4. Total must = 100%
+    5. Status: Draft
+    6. Submit → SUBMITTED
+    7. Manager reviews
+    8. Approve/Return
+    9. If Approved → LOCKED
+    10. Achievements unlocked
+end note
+
+note right of BL_AchEntry
+    **Quarterly Tracking (Q1-Q4)**
+    1. Check quarter window
+    2. Employee logs actual
+    3. Score auto-calculated
+    4. Status tracked
+    5. Manager adds comment
+    6. Saved to achievements
+    7. If shared goal:
+       - Sync to other employees
+       - Primary owner's actual used
+end note
+
+note right of BL_RuleEval
+    **Escalation Rules**
+    Triggered if:
+    ❌ Goal not submitted
+    ❌ Goal not approved
+    ❌ Check-in not done
+    
+    Actions:
+    • Log escalation event
+    • Create notification
+    • (Future) Email/Teams alert
+    • Track in audit trail
+end note
+
+note right of BL_Formulas
+    **4 Scoring Types**
+    
+    Min Goals: (A/T)×100
+    Max Goals: (T/A)×100
+    Timeline: 100 if on-time
+    Zero: 100 if A=0, else 0
+    
+    Weighted Score:
+    Sum(Goal_Score × Wt%)
+end note
+
+note bottom of DB_Audit
+    **Audit Trail - All Actions Logged**
+    • User ID + IP address
+    • Table name + action type
+    • Old value → New value
+    • Exact timestamp
+    • Use case: Compliance, disputes
+end note
+
+note right of SEC_RBAC
+    **RBAC Levels**
+    • Employee: Own goals only
+    • Manager: Team goals + approval
+    • Admin: Full system access
+    • All verified before DB queries
+end note
+
+note left of UI_Emp
+    **Employee Dashboard Shows**
+    ✓ Goal sheet status
+    ✓ Individual goal progress
+    ✓ Quarterly actuals form
+    ✓ Manager feedback/comments
+    ✓ Progress charts
+    ✓ Weightage breakdown
+end note
+
+note left of UI_Mgr
+    **Manager Dashboard Shows**
+    ✓ Direct reports' goals
+    ✓ Approval queue
+    ✓ Team performance
+    ✓ Progress heatmap
+    ✓ Check-in history
+    ✓ Escalation alerts
+end note
+
+note left of UI_Admin
+    **Admin Dashboard Shows**
+    ✓ Cycle configuration
+    ✓ User/department mgmt
+    ✓ Thrust area definitions
+    ✓ Shared goal templates
+    ✓ System audit logs
+    ✓ Escalation rules config
+end note
+
+' ============================================================
+' LEGEND
+' ============================================================
+legend right
+    |<#FFE6E6> Actor / External |
+    |<#E6F2FF> Frontend UI |
+    |<#FFF4E6> API & Security |
+    |<#E6FFE6> Business Logic |
+    |<#F5F5F5> Caching |
+    |<#F0E6FF> Database |
+    |<#CCCCCC> Future Integration |
+endlegend
+
+@enduml

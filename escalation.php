@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/mailer.php';
 require_role('admin');
 require_once __DIR__ . '/header.php';
 
@@ -23,6 +24,10 @@ function run_escalations(PDO $pdo, array $cycle, int $changedBy): array
     $today = (new DateTimeImmutable('today'))->format('Y-m-d');
     $currentQuarter = get_current_window($cycle);
 
+  $cycleName = (string)($cycle['cycle_name'] ?? 'Current Cycle');
+  $adminRecipients = $pdo->query("SELECT full_name, email FROM users WHERE role='admin' AND is_active=1 AND email <> '' ORDER BY id ASC")
+    ->fetchAll();
+
     $rules = $pdo->query('SELECT * FROM escalation_rules WHERE is_active = 1 ORDER BY id ASC')->fetchAll();
     $results = [];
 
@@ -39,38 +44,230 @@ function run_escalations(PDO $pdo, array $cycle, int $changedBy): array
                 continue;
             }
             $stmt = $pdo->prepare(
-                "SELECT emp.id AS employee_id
-                 FROM users emp
-                 LEFT JOIN goal_sheets gs ON gs.employee_id = emp.id AND gs.cycle_id = ?
-                 WHERE emp.role='employee' AND emp.is_active=1
-                   AND (gs.id IS NULL OR gs.status IN ('draft','returned'))"
+              "SELECT emp.id AS employee_id, emp.full_name AS employee_name, emp.email AS employee_email,
+                  m.id AS manager_id, m.full_name AS manager_name, m.email AS manager_email
+               FROM users emp
+               LEFT JOIN users m ON m.id = emp.manager_id AND m.is_active = 1
+               LEFT JOIN goal_sheets gs ON gs.employee_id = emp.id AND gs.cycle_id = ?
+               WHERE emp.role='employee' AND emp.is_active=1
+                 AND (gs.id IS NULL OR gs.status IN ('draft','returned'))"
             );
             $stmt->execute([$cycleId]);
             $targets = $stmt->fetchAll();
+
+            $notifyEmployee = ((int)($rule['notify_employee'] ?? 1) === 1);
+            $notifyManager = ((int)($rule['notify_manager'] ?? 1) === 1);
+            $notifyHr = ((int)($rule['notify_hr'] ?? 0) === 1);
+
+            $byManager = [];
+            $employeeNames = [];
             foreach ($targets as $t) {
                 audit_log($pdo, 'user', (int)$t['employee_id'], 'escalation_triggered', $changedBy, null, [
                     'rule_id' => (int)$rule['id'],
                     'trigger_event' => $event,
                     'trigger_days' => $days,
                 ], 'Escalation triggered: goal not submitted');
+
+              $empEmail = (string)($t['employee_email'] ?? '');
+              $empName = (string)($t['employee_name'] ?? 'Employee');
+              $mgrId = (int)($t['manager_id'] ?? 0);
+              $mgrEmail = (string)($t['manager_email'] ?? '');
+              $mgrName = (string)($t['manager_name'] ?? 'Manager');
+
+              $employeeNames[] = $empName;
+
+              if ($notifyEmployee && $empEmail !== '') {
+                try {
+                  $goalsUrl = url('emp_goals.php');
+                  $eCycle = htmlspecialchars($cycleName, ENT_QUOTES, 'UTF-8');
+                  $eUrl = htmlspecialchars($goalsUrl, ENT_QUOTES, 'UTF-8');
+                  $body = emailTemplate('Reminder: Please Submit Your Goals', "
+                    <p style='color:#374151; font-size:15px; line-height:1.7;'>
+                      This is a reminder that your goals for <strong>{$eCycle}</strong> have not been submitted yet.
+                    </p>
+                    <div style='text-align:center; margin:28px 0;'>
+                      <a href='{$eUrl}'
+                         style='background:#f59e0b; color:#ffffff; text-decoration:none;
+                            padding:12px 32px; border-radius:6px; font-size:15px; font-weight:600;
+                            display:inline-block;'>
+                        Submit My Goals
+                      </a>
+                    </div>
+                  ");
+                  sendEmail($empEmail, $empName, "GoalPilot Escalation: Goal submission overdue — {$cycleName}", $body);
+                } catch (Throwable $e) {
+                  error_log('[GoalPilot] escalation email (goal_not_submitted->employee) failed: ' . $e->getMessage());
+                }
+              }
+
+              if ($notifyManager && $mgrId > 0 && $mgrEmail !== '') {
+                if (!isset($byManager[$mgrId])) {
+                  $byManager[$mgrId] = ['name' => $mgrName, 'email' => $mgrEmail, 'employees' => []];
+                }
+                $byManager[$mgrId]['employees'][] = $empName;
+              }
+
                 $count++;
+            }
+
+            if ($notifyManager && $byManager) {
+              foreach ($byManager as $mgr) {
+                try {
+                  $pendingCount = count($mgr['employees']);
+                  $employeeList = htmlspecialchars(implode(', ', array_values(array_unique($mgr['employees']))), ENT_QUOTES, 'UTF-8');
+                  $eCycle = htmlspecialchars($cycleName, ENT_QUOTES, 'UTF-8');
+                  $reviewUrl = url('mgr_review.php');
+                  $eUrl = htmlspecialchars($reviewUrl, ENT_QUOTES, 'UTF-8');
+
+                  $body = emailTemplate('Escalation Summary: Missing goal submissions', "
+                    <p style='color:#374151; font-size:15px; line-height:1.7;'>
+                      You have <strong>{$pendingCount}</strong> team member(s) who have not submitted goals for <strong>{$eCycle}</strong>.
+                    </p>
+                    <p style='color:#64748b; font-size:13px; line-height:1.6;'>Pending employees: {$employeeList}</p>
+                    <div style='text-align:center; margin:28px 0;'>
+                      <a href='{$eUrl}'
+                         style='background:#1e3a5f; color:#ffffff; text-decoration:none;
+                            padding:12px 32px; border-radius:6px; font-size:15px; font-weight:600;
+                            display:inline-block;'>
+                        Review Team Goals
+                      </a>
+                    </div>
+                  ");
+
+                  sendEmail((string)$mgr['email'], (string)$mgr['name'], "GoalPilot Escalation: Missing goal submissions — {$cycleName}", $body);
+                } catch (Throwable $e) {
+                  error_log('[GoalPilot] escalation email (goal_not_submitted->manager) failed: ' . $e->getMessage());
+                }
+              }
+            }
+
+            if ($notifyHr && $adminRecipients && $targets) {
+              $pending = (int)count($targets);
+              $employeeList = htmlspecialchars(implode(', ', array_values(array_unique($employeeNames))), ENT_QUOTES, 'UTF-8');
+              foreach ($adminRecipients as $admin) {
+                $aEmail = (string)($admin['email'] ?? '');
+                $aName = (string)($admin['full_name'] ?? 'Admin');
+                if ($aEmail === '') continue;
+                try {
+                  $eCycle = htmlspecialchars($cycleName, ENT_QUOTES, 'UTF-8');
+                  $body = emailTemplate('Escalation Summary: Missing goal submissions', "
+                    <p style='color:#374151; font-size:15px; line-height:1.7;'>
+                      There are <strong>{$pending}</strong> employee(s) who have not submitted goals for <strong>{$eCycle}</strong>.
+                    </p>
+                    <p style='color:#64748b; font-size:13px; line-height:1.6;'>Employees: {$employeeList}</p>
+                  ");
+                  sendEmail($aEmail, $aName, "GoalPilot Escalation: Missing goal submissions — {$cycleName}", $body);
+                } catch (Throwable $e) {
+                  // ignore
+                }
+              }
             }
         } elseif ($event === 'goal_not_approved') {
             $stmt = $pdo->prepare(
-                "SELECT gs.id AS sheet_id
-                 FROM goal_sheets gs
-                 WHERE gs.cycle_id = ? AND gs.status='submitted' AND gs.submitted_at IS NOT NULL
-                   AND DATE_ADD(DATE(gs.submitted_at), INTERVAL ? DAY) <= ?"
+              "SELECT gs.id AS sheet_id,
+                  emp.id AS employee_id, emp.full_name AS employee_name, emp.email AS employee_email,
+                  m.id AS manager_id, m.full_name AS manager_name, m.email AS manager_email
+               FROM goal_sheets gs
+               JOIN users emp ON emp.id = gs.employee_id
+               LEFT JOIN users m ON m.id = emp.manager_id AND m.is_active = 1
+               WHERE gs.cycle_id = ? AND gs.status='submitted' AND gs.submitted_at IS NOT NULL
+                 AND DATE_ADD(DATE(gs.submitted_at), INTERVAL ? DAY) <= ?"
             );
             $stmt->execute([$cycleId, $days, $today]);
             $targets = $stmt->fetchAll();
+
+            $notifyEmployee = ((int)($rule['notify_employee'] ?? 1) === 1);
+            $notifyManager = ((int)($rule['notify_manager'] ?? 1) === 1);
+            $notifyHr = ((int)($rule['notify_hr'] ?? 0) === 1);
+
+            $byManager = [];
+
             foreach ($targets as $t) {
-                audit_log($pdo, 'goal_sheet', (int)$t['sheet_id'], 'escalation_triggered', $changedBy, null, [
-                    'rule_id' => (int)$rule['id'],
-                    'trigger_event' => $event,
-                    'trigger_days' => $days,
-                ], 'Escalation triggered: goal not approved');
-                $count++;
+              audit_log($pdo, 'goal_sheet', (int)$t['sheet_id'], 'escalation_triggered', $changedBy, null, [
+                'rule_id' => (int)$rule['id'],
+                'trigger_event' => $event,
+                'trigger_days' => $days,
+              ], 'Escalation triggered: goal not approved');
+
+              $empEmail = (string)($t['employee_email'] ?? '');
+              $empName = (string)($t['employee_name'] ?? 'Employee');
+              $mgrId = (int)($t['manager_id'] ?? 0);
+              $mgrEmail = (string)($t['manager_email'] ?? '');
+              $mgrName = (string)($t['manager_name'] ?? 'Manager');
+
+              if ($notifyEmployee && $empEmail !== '') {
+                try {
+                  $eCycle = htmlspecialchars($cycleName, ENT_QUOTES, 'UTF-8');
+                  $body = emailTemplate('Update: Goals pending manager approval', "
+                    <p style='color:#374151; font-size:15px; line-height:1.7;'>
+                      Your goal sheet for <strong>{$eCycle}</strong> is still awaiting manager approval.
+                    </p>
+                  ");
+                  sendEmail($empEmail, $empName, "GoalPilot: Goals pending approval — {$cycleName}", $body);
+                } catch (Throwable $e) {
+                  error_log('[GoalPilot] escalation email (goal_not_approved->employee) failed: ' . $e->getMessage());
+                }
+              }
+
+              if ($notifyManager && $mgrId > 0 && $mgrEmail !== '') {
+                if (!isset($byManager[$mgrId])) {
+                  $byManager[$mgrId] = ['name' => $mgrName, 'email' => $mgrEmail, 'employees' => []];
+                }
+                $byManager[$mgrId]['employees'][] = $empName;
+              }
+
+              $count++;
+            }
+
+            if ($notifyManager && $byManager) {
+              foreach ($byManager as $mgr) {
+                try {
+                  $pendingCount = count($mgr['employees']);
+                  $employeeList = htmlspecialchars(implode(', ', array_values(array_unique($mgr['employees']))), ENT_QUOTES, 'UTF-8');
+                  $eCycle = htmlspecialchars($cycleName, ENT_QUOTES, 'UTF-8');
+                  $reviewUrl = url('mgr_review.php');
+                  $eUrl = htmlspecialchars($reviewUrl, ENT_QUOTES, 'UTF-8');
+
+                  $body = emailTemplate('Action Required: Pending Goal Sheet Approvals', "
+                    <p style='color:#374151; font-size:15px; line-height:1.7;'>
+                      You have <strong>{$pendingCount}</strong> goal sheet(s) awaiting your approval for <strong>{$eCycle}</strong>.
+                    </p>
+                    <p style='color:#64748b; font-size:13px; line-height:1.6;'>Pending employees: {$employeeList}</p>
+                    <div style='text-align:center; margin:28px 0;'>
+                      <a href='{$eUrl}'
+                         style='background:#dc2626; color:#ffffff; text-decoration:none;
+                            padding:12px 32px; border-radius:6px; font-size:15px; font-weight:600;
+                            display:inline-block;'>
+                        Review Pending Goals
+                      </a>
+                    </div>
+                  ");
+
+                  sendEmail((string)$mgr['email'], (string)$mgr['name'], 'GoalPilot Escalation: Unapproved goals pending your action', $body);
+                } catch (Throwable $e) {
+                  error_log('[GoalPilot] escalation email (goal_not_approved->manager) failed: ' . $e->getMessage());
+                }
+              }
+            }
+
+            if ($notifyHr && $adminRecipients && $targets) {
+              foreach ($adminRecipients as $admin) {
+                $aEmail = (string)($admin['email'] ?? '');
+                $aName = (string)($admin['full_name'] ?? 'Admin');
+                if ($aEmail === '') continue;
+                try {
+                  $eCycle = htmlspecialchars($cycleName, ENT_QUOTES, 'UTF-8');
+                  $pending = (int)count($targets);
+                  $body = emailTemplate('Escalation Summary: Pending approvals', "
+                    <p style='color:#374151; font-size:15px; line-height:1.7;'>
+                      There are <strong>{$pending}</strong> submitted goal sheet(s) still pending manager approval for <strong>{$eCycle}</strong>.
+                    </p>
+                  ");
+                  sendEmail($aEmail, $aName, "GoalPilot Escalation: Pending approvals — {$cycleName}", $body);
+                } catch (Throwable $e) {
+                  // ignore
+                }
+              }
             }
         } elseif ($event === 'checkin_not_done') {
             if (!$currentQuarter || !in_array($currentQuarter, QUARTERS, true)) {
@@ -90,17 +287,23 @@ function run_escalations(PDO $pdo, array $cycle, int $changedBy): array
                 continue;
             }
             $stmt = $pdo->prepare(
-              "SELECT gs.id AS sheet_id
+              "SELECT gs.id AS sheet_id,
+                  emp.id AS employee_id, emp.full_name AS employee_name,
+                  m.id AS manager_id, m.full_name AS manager_name, m.email AS manager_email
                FROM goal_sheets gs
-               JOIN goals g ON g.goal_sheet_id = gs.id
-               LEFT JOIN quarterly_achievements qa
-                 ON qa.goal_id = g.id AND qa.quarter = ?
-               WHERE gs.cycle_id = ? AND gs.status='locked'
-               GROUP BY gs.id
-               HAVING SUM(CASE WHEN qa.id IS NOT NULL AND (qa.actual_value IS NOT NULL OR qa.actual_date IS NOT NULL) THEN 1 ELSE 0 END) = 0"
+               JOIN users emp ON emp.id = gs.employee_id
+               LEFT JOIN users m ON m.id = emp.manager_id AND m.is_active = 1
+               LEFT JOIN checkin_comments c
+               ON c.goal_sheet_id = gs.id AND c.quarter = ?
+               WHERE gs.cycle_id = ? AND gs.status='locked' AND c.id IS NULL"
             );
             $stmt->execute([$currentQuarter, $cycleId]);
             $targets = $stmt->fetchAll();
+
+            $notifyManager = ((int)($rule['notify_manager'] ?? 1) === 1);
+            $notifyHr = ((int)($rule['notify_hr'] ?? 0) === 1);
+
+            $byManager = [];
             foreach ($targets as $t) {
                 audit_log($pdo, 'goal_sheet', (int)$t['sheet_id'], 'escalation_triggered', $changedBy, null, [
                     'rule_id' => (int)$rule['id'],
@@ -108,7 +311,73 @@ function run_escalations(PDO $pdo, array $cycle, int $changedBy): array
                     'trigger_days' => $days,
                     'quarter' => $currentQuarter,
               ], 'Escalation triggered: employee check-in not done');
+
+              $mgrId = (int)($t['manager_id'] ?? 0);
+              $mgrEmail = (string)($t['manager_email'] ?? '');
+              $mgrName = (string)($t['manager_name'] ?? 'Manager');
+              $empName = (string)($t['employee_name'] ?? 'Employee');
+
+              if ($notifyManager && $mgrId > 0 && $mgrEmail !== '') {
+                if (!isset($byManager[$mgrId])) {
+                  $byManager[$mgrId] = ['name' => $mgrName, 'email' => $mgrEmail, 'employees' => []];
+                }
+                $byManager[$mgrId]['employees'][] = $empName;
+              }
+
                 $count++;
+            }
+
+            if ($notifyManager && $byManager) {
+              foreach ($byManager as $mgr) {
+                try {
+                  $pendingCount = count($mgr['employees']);
+                  $employeeList = htmlspecialchars(implode(', ', array_values(array_unique($mgr['employees']))), ENT_QUOTES, 'UTF-8');
+                  $eCycle = htmlspecialchars($cycleName, ENT_QUOTES, 'UTF-8');
+                  $eQuarter = htmlspecialchars((string)$currentQuarter, ENT_QUOTES, 'UTF-8');
+                  $checkinUrl = url('mgr_checkin.php');
+                  $eUrl = htmlspecialchars($checkinUrl, ENT_QUOTES, 'UTF-8');
+
+                  $body = emailTemplate("Reminder: Complete Team {$eQuarter} Check-In", "
+                    <p style='color:#374151; font-size:15px; line-height:1.7;'>
+                      You have <strong>{$pendingCount}</strong> team member(s) pending check-in comments for <strong>{$eCycle}</strong> ({$eQuarter}).
+                    </p>
+                    <p style='color:#64748b; font-size:13px; line-height:1.6;'>Pending employees: {$employeeList}</p>
+                    <div style='text-align:center; margin:28px 0;'>
+                      <a href='{$eUrl}'
+                         style='background:#1e3a5f; color:#ffffff; text-decoration:none;
+                            padding:12px 32px; border-radius:6px; font-size:15px; font-weight:600;
+                            display:inline-block;'>
+                        Complete Check-Ins
+                      </a>
+                    </div>
+                  ");
+
+                  sendEmail((string)$mgr['email'], (string)$mgr['name'], "GoalPilot: {$currentQuarter} check-in pending", $body);
+                } catch (Throwable $e) {
+                  error_log('[GoalPilot] escalation email (checkin_not_done->manager) failed: ' . $e->getMessage());
+                }
+              }
+            }
+
+            if ($notifyHr && $adminRecipients && $targets) {
+              foreach ($adminRecipients as $admin) {
+                $aEmail = (string)($admin['email'] ?? '');
+                $aName = (string)($admin['full_name'] ?? 'Admin');
+                if ($aEmail === '') continue;
+                try {
+                  $eCycle = htmlspecialchars($cycleName, ENT_QUOTES, 'UTF-8');
+                  $eQuarter = htmlspecialchars((string)$currentQuarter, ENT_QUOTES, 'UTF-8');
+                  $pending = (int)count($targets);
+                  $body = emailTemplate('Escalation Summary: Check-ins pending', "
+                    <p style='color:#374151; font-size:15px; line-height:1.7;'>
+                      There are <strong>{$pending}</strong> goal sheet(s) missing manager check-in comments for <strong>{$eCycle}</strong> ({$eQuarter}).
+                    </p>
+                  ");
+                  sendEmail($aEmail, $aName, "GoalPilot Escalation: Check-ins pending — {$cycleName}", $body);
+                } catch (Throwable $e) {
+                  // ignore
+                }
+              }
             }
         }
 

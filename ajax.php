@@ -413,6 +413,48 @@ try {
             notify_goal_submitted($pdo, (int)$managerId, (string)$u['full_name'], (int)$sheet['id']);
         }
 
+        // Email manager (SMTP) — best-effort
+        if ($managerId) {
+            try {
+                require_once __DIR__ . '/mailer.php';
+
+                $managerStmt = $pdo->prepare('SELECT full_name, email FROM users WHERE id = ? AND is_active = 1 LIMIT 1');
+                $managerStmt->execute([(int)$managerId]);
+                $manager = $managerStmt->fetch();
+
+                if ($manager && !empty($manager['email'])) {
+                    $empName = (string)$u['full_name'];
+                    $cycleName = (string)($cycle['cycle_name'] ?? 'Current Cycle');
+                    $reviewUrl = url('mgr_review.php');
+
+                    $eEmp = htmlspecialchars($empName, ENT_QUOTES, 'UTF-8');
+                    $eCycle = htmlspecialchars($cycleName, ENT_QUOTES, 'UTF-8');
+                    $eUrl = htmlspecialchars($reviewUrl, ENT_QUOTES, 'UTF-8');
+
+                    $emailBody = emailTemplate('Action Required: Goal Sheet Submitted', "
+                        <p style='color:#374151; font-size:15px; line-height:1.7;'>
+                            <strong>{$eEmp}</strong> has submitted their goal sheet for <strong>{$eCycle}</strong> and it is awaiting your approval.
+                        </p>
+                        <p style='color:#374151; font-size:14px; line-height:1.6;'>
+                            Please review the goals, and either approve them or return them with feedback comments.
+                        </p>
+                        <div style='text-align:center; margin:28px 0;'>
+                            <a href='{$eUrl}'
+                               style='background:#1e3a5f; color:#ffffff; text-decoration:none;
+                                      padding:12px 32px; border-radius:6px; font-size:15px; font-weight:600;
+                                      display:inline-block;'>
+                                Review Goal Sheet
+                            </a>
+                        </div>
+                    ");
+
+                    sendEmail((string)$manager['email'], (string)$manager['full_name'], "GoalPilot: {$empName} submitted goals for review", $emailBody);
+                }
+            } catch (Throwable $e) {
+                error_log('[GoalPilot] submit_sheet email failed: ' . $e->getMessage());
+            }
+        }
+
         ajax_ok([
             'message' => 'Goal sheet submitted for approval.',
             'status' => 'submitted',
@@ -553,6 +595,54 @@ try {
         // Notify employee
         notify_goal_returned($pdo, (int)$sheet['employee_id'], (string)$u['full_name'], $reason);
 
+        // Email employee (SMTP) — best-effort
+        try {
+            require_once __DIR__ . '/mailer.php';
+
+            $empStmt = $pdo->prepare('SELECT full_name, email FROM users WHERE id = ? AND is_active = 1 LIMIT 1');
+            $empStmt->execute([(int)$sheet['employee_id']]);
+            $employee = $empStmt->fetch();
+
+            if ($employee && !empty($employee['email'])) {
+                $cycleName = (string)($cycle['cycle_name'] ?? 'Current Cycle');
+                $goalsUrl = url('emp_goals.php');
+
+                $eManager = htmlspecialchars((string)$u['full_name'], ENT_QUOTES, 'UTF-8');
+                $eCycle = htmlspecialchars($cycleName, ENT_QUOTES, 'UTF-8');
+                $eReason = htmlspecialchars($reason, ENT_QUOTES, 'UTF-8');
+                $eUrl = htmlspecialchars($goalsUrl, ENT_QUOTES, 'UTF-8');
+
+                $emailBody = emailTemplate('Action Required: Goals Returned for Revision', "
+                    <p style='color:#374151; font-size:15px; line-height:1.7;'>
+                        Your goal sheet for <strong>{$eCycle}</strong> has been
+                        <strong style='color:#dc2626;'>returned for rework</strong> by <strong>{$eManager}</strong>.
+                    </p>
+
+                    <div style='background:#fef2f2; border-left:4px solid #dc2626; padding:14px 16px; border-radius:0 6px 6px 0; margin:20px 0;'>
+                        <p style='margin:0 0 6px; color:#991b1b; font-size:13px; font-weight:600;'>Manager's Feedback:</p>
+                        <p style='margin:0; color:#7f1d1d; font-size:14px; line-height:1.6;'>{$eReason}</p>
+                    </div>
+
+                    <p style='color:#374151; font-size:14px; line-height:1.6;'>
+                        Please address the feedback above, update your goal sheet, and resubmit it for approval.
+                    </p>
+
+                    <div style='text-align:center; margin:28px 0;'>
+                        <a href='{$eUrl}'
+                           style='background:#dc2626; color:#ffffff; text-decoration:none;
+                                  padding:12px 32px; border-radius:6px; font-size:15px; font-weight:600;
+                                  display:inline-block;'>
+                            Revise My Goals
+                        </a>
+                    </div>
+                ");
+
+                sendEmail((string)$employee['email'], (string)$employee['full_name'], 'GoalPilot: Action Required — Goals returned', $emailBody);
+            }
+        } catch (Throwable $e) {
+            error_log('[GoalPilot] return_sheet email failed: ' . $e->getMessage());
+        }
+
         ajax_ok(['message' => 'Sheet returned for rework.', 'status' => 'returned']);
     }
 
@@ -621,6 +711,50 @@ try {
 
         // Notify employee
         notify_goal_approved($pdo, (int)$sheet['employee_id'], (string)$u['full_name']);
+
+        // Email employee (SMTP) — best-effort
+        try {
+            require_once __DIR__ . '/mailer.php';
+
+            $empStmt = $pdo->prepare('SELECT full_name, email FROM users WHERE id = ? AND is_active = 1 LIMIT 1');
+            $empStmt->execute([(int)$sheet['employee_id']]);
+            $employee = $empStmt->fetch();
+
+            if ($employee && !empty($employee['email'])) {
+                $cycleName = (string)($cycle['cycle_name'] ?? 'Current Cycle');
+                $dashboardUrl = url('emp_dashboard.php');
+
+                $eManager = htmlspecialchars((string)$u['full_name'], ENT_QUOTES, 'UTF-8');
+                $eCycle = htmlspecialchars($cycleName, ENT_QUOTES, 'UTF-8');
+                $eUrl = htmlspecialchars($dashboardUrl, ENT_QUOTES, 'UTF-8');
+
+                $emailBody = emailTemplate('Your Goals Have Been Approved', "
+                    <p style='color:#374151; font-size:15px; line-height:1.7;'>
+                        Great news! Your goal sheet for <strong>{$eCycle}</strong> has been
+                        <strong style='color:#16a34a;'>approved</strong> by <strong>{$eManager}</strong>.
+                    </p>
+
+                    <div style='background:#f0fdf4; border-left:4px solid #16a34a; padding:14px 16px; border-radius:0 6px 6px 0; margin:20px 0;'>
+                        <p style='margin:0; color:#166534; font-size:14px;'>
+                            Your goals are now locked. Achievement tracking is active as per the quarterly schedule.
+                        </p>
+                    </div>
+
+                    <div style='text-align:center; margin:28px 0;'>
+                        <a href='{$eUrl}'
+                           style='background:#1e3a5f; color:#ffffff; text-decoration:none;
+                                  padding:12px 32px; border-radius:6px; font-size:15px; font-weight:600;
+                                  display:inline-block;'>
+                            View My Dashboard
+                        </a>
+                    </div>
+                ");
+
+                sendEmail((string)$employee['email'], (string)$employee['full_name'], 'GoalPilot: Your goals have been approved', $emailBody);
+            }
+        } catch (Throwable $e) {
+            error_log('[GoalPilot] approve_sheet email failed: ' . $e->getMessage());
+        }
 
         ajax_ok(['message' => 'Sheet approved and locked.', 'status' => 'locked']);
     }

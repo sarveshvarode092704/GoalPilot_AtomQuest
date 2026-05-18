@@ -135,7 +135,7 @@ page_start($selectedQuarter . ' Check-in', 'emp_checkin');
   </div>
 </div>
 
-<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden hidden md:block">
   <div class="overflow-x-auto">
     <table class="min-w-full text-sm">
       <thead class="bg-gray-50 text-xs uppercase text-gray-500">
@@ -234,6 +234,115 @@ page_start($selectedQuarter . ' Check-in', 'emp_checkin');
   </div>
 </div>
 
+<!-- Beautiful touch-friendly responsive mobile cards (Only visible on small screens under 768px) -->
+<div class="block md:hidden space-y-4">
+  <?php if (!$rows): ?>
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-8 text-center text-slate-500">
+      No goals found for your sheet.
+    </div>
+  <?php else: ?>
+    <?php foreach ($rows as $r): ?>
+      <?php
+        $uom = (string)$r['uom_type'];
+        $target = format_uom_display($uom, $r['target_value'], $r['target_date']);
+        $isShared = ((int)$r['is_shared'] === 1);
+        $isPrimary = ((int)($r['primary_owner_id'] ?? 0) === (int)$u['id']);
+        $canEditRow = $isEditableQuarter && (!$isShared || $isPrimary);
+      ?>
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 hover:border-amber-500/30 transition-all duration-150" data-goal-mobile='<?= h(json_encode($r, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>'>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-amber-500 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20"><?= h((string)$r['thrust_name']) ?></span>
+          <?php if ($isShared): ?>
+            <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Shared</span>
+          <?php endif; ?>
+        </div>
+
+        <div class="mb-3">
+          <h4 class="font-bold text-slate-900 text-sm"><?= h((string)$r['title']) ?></h4>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 bg-slate-900/40 p-2.5 rounded-lg border border-slate-800 text-xs mb-3">
+          <div>
+            <span class="text-slate-500 block mb-0.5 font-medium">UoM Type</span>
+            <span class="font-bold text-slate-300"><?= h(UOM_TYPES[$uom] ?? $uom) ?></span>
+          </div>
+          <div>
+            <span class="text-slate-500 block mb-0.5 font-medium">Target</span>
+            <span class="font-bold text-slate-300"><?= h($target) ?></span>
+          </div>
+        </div>
+
+        <!-- Touch-Friendly Inputs inside Card -->
+        <div class="space-y-3 pt-3 border-t border-slate-100">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">
+              <?= h($selectedQuarter) ?> Actual Value
+            </label>
+            <?php if ($canEditRow): ?>
+              <?php if ($uom === 'timeline'): ?>
+                <input type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" value="<?= h((string)($r['actual_date'] ?? '')) ?>" data-field-mobile="actual_date" oninput="recalcRowMobile(this)">
+              <?php else: ?>
+                <input type="number" step="0.0001" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none" value="<?= h((string)($r['actual_value'] ?? '')) ?>" data-field-mobile="actual_value" oninput="recalcRowMobile(this)">
+              <?php endif; ?>
+            <?php else: ?>
+              <span class="text-slate-700 font-bold block bg-slate-50 p-2 rounded border border-slate-100 text-sm">
+                <?php if ($uom === 'timeline'): ?>
+                  <?= h((string)($r['actual_date'] ?? '—')) ?>
+                <?php else: ?>
+                  <?= h(($r['actual_value'] === null || $r['actual_value'] === '') ? '—' : (string)$r['actual_value']) ?>
+                <?php endif; ?>
+              </span>
+            <?php endif; ?>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Status</label>
+            <?php if ($canEditRow): ?>
+              <select class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" data-field-mobile="status" onchange="recalcRowMobile(this)">
+                <?php foreach (ACHIEVEMENT_STATUSES as $k => $lbl): ?>
+                  <option value="<?= h($k) ?>" <?= ((string)($r['ach_status'] ?? 'not_started') === $k) ? 'selected' : '' ?>><?= h($lbl) ?></option>
+                <?php endforeach; ?>
+              </select>
+            <?php else: ?>
+              <span class="text-slate-700 font-bold block bg-slate-50 p-2 rounded border border-slate-100 text-sm">
+                <?= h(ACHIEVEMENT_STATUSES[(string)($r['ach_status'] ?? 'not_started')] ?? '—') ?>
+              </span>
+            <?php endif; ?>
+          </div>
+
+          <div class="flex items-center justify-between p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 my-2">
+            <span class="text-xs font-bold text-amber-600">Calculated Score</span>
+            <span class="text-sm font-black text-amber-500 font-mono" data-score-mobile>
+              <?= h(number_format((float)($r['progress_score'] ?? 0.0), 2)) ?>
+            </span>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Employee Notes</label>
+            <?php if ($canEditRow): ?>
+              <textarea rows="2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" data-field-mobile="employee_notes" placeholder="Add progress notes..."><?= h((string)$r['employee_notes'] ?? '') ?></textarea>
+            <?php else: ?>
+              <p class="text-xs text-slate-600 bg-slate-50 p-2 rounded border border-slate-100 leading-relaxed">
+                <?= h((string)($r['employee_notes'] ?? '—')) ?>
+              </p>
+            <?php endif; ?>
+          </div>
+
+          <?php if ($canEditRow): ?>
+            <div class="pt-2">
+              <button class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition-all duration-150" onclick="saveRowMobile(this)">
+                Save Achievement
+              </button>
+            </div>
+          <?php elseif ($isShared && !$isPrimary): ?>
+            <span class="block text-center text-xs text-slate-400 italic pt-1">Synced from primary owner</span>
+          <?php endif; ?>
+        </div>
+      </div>
+    <?php endforeach; ?>
+  <?php endif; ?>
+</div>
+
 <div id="toast" class="fixed bottom-5 right-5 hidden"></div>
 
 <script>
@@ -320,6 +429,56 @@ page_start($selectedQuarter . ' Check-in', 'emp_checkin');
     tr.querySelector('[data-score]').textContent = Number(data.progress_score).toFixed(2);
     document.getElementById('overallScoreText').textContent = Number(data.overall_score).toFixed(2) + '%';
     document.getElementById('overallBar').style.width = Math.max(0, Math.min(100, Number(data.overall_score))) + '%';
+    toast(data.message || 'Saved');
+  }
+
+  function recalcRowMobile(el){
+    const card = el.closest('[data-goal-mobile]');
+    const goal = JSON.parse(card.getAttribute('data-goal-mobile'));
+    const actual = {
+      actual_value: card.querySelector('[data-field-mobile="actual_value"]')?.value ?? goal.actual_value,
+      actual_date: card.querySelector('[data-field-mobile="actual_date"]')?.value ?? goal.actual_date,
+      status: card.querySelector('[data-field-mobile="status"]')?.value ?? (goal.ach_status || 'not_started'),
+    };
+    const score = computeScore(goal, actual);
+    card.querySelector('[data-score-mobile]').textContent = score.toFixed(2);
+  }
+
+  async function saveRowMobile(btn){
+    const card = btn.closest('[data-goal-mobile]');
+    const goal = JSON.parse(card.getAttribute('data-goal-mobile'));
+    const fd = new FormData();
+    fd.append('csrf_token', csrf);
+    fd.append('goal_id', String(goal.id));
+    fd.append('quarter', quarter);
+    fd.append('status', card.querySelector('[data-field-mobile="status"]')?.value || 'not_started');
+    fd.append('employee_notes', card.querySelector('[data-field-mobile="employee_notes"]')?.value || '');
+
+    if(goal.uom_type === 'timeline'){
+      fd.append('actual_date', card.querySelector('[data-field-mobile="actual_date"]')?.value || '');
+    } else {
+      fd.append('actual_value', card.querySelector('[data-field-mobile="actual_value"]')?.value || '');
+    }
+
+    const res = await fetch('<?= h(url('ajax.php')) ?>?action=save_achievement', { method: 'POST', body: fd });
+    const data = await res.json().catch(() => null);
+    if(!data || !data.ok){
+      toast((data && data.error) ? data.error : 'Save failed.', 'error');
+      return;
+    }
+
+    card.querySelector('[data-score-mobile]').textContent = Number(data.progress_score).toFixed(2);
+    document.getElementById('overallScoreText').textContent = Number(data.overall_score).toFixed(2) + '%';
+    document.getElementById('overallBar').style.width = Math.max(0, Math.min(100, Number(data.overall_score))) + '%';
+    
+    // Also try updating data attribute so recalc works with updated state
+    goal.actual_value = card.querySelector('[data-field-mobile="actual_value"]')?.value || null;
+    goal.actual_date = card.querySelector('[data-field-mobile="actual_date"]')?.value || null;
+    goal.ach_status = card.querySelector('[data-field-mobile="status"]')?.value || 'not_started';
+    goal.employee_notes = card.querySelector('[data-field-mobile="employee_notes"]')?.value || '';
+    goal.progress_score = data.progress_score;
+    card.setAttribute('data-goal-mobile', JSON.stringify(goal));
+    
     toast(data.message || 'Saved');
   }
 </script>
