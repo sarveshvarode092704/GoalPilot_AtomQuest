@@ -23,6 +23,10 @@ function gp_mailer_config(): array
     $portRaw = (string)(getenv('GP_SMTP_PORT') ?: '');
     $secure = (string)(getenv('GP_SMTP_SECURE') ?: 'tls'); // tls | ssl | none
 
+  $authEnv = getenv('GP_SMTP_AUTH');
+  $authRaw = (string)($authEnv === false ? '1' : $authEnv); // 1|0, true|false
+  $auth = !in_array(strtolower(trim($authRaw)), ['0', 'false', 'no', 'off'], true);
+
     $fromEmail = (string)(getenv('GP_MAIL_FROM_EMAIL') ?: '');
     if ($fromEmail === '') {
         $hostName = (string)($_SERVER['HTTP_HOST'] ?? 'goalpilot.local');
@@ -35,6 +39,7 @@ function gp_mailer_config(): array
         'password' => $password,
         'port' => ($portRaw !== '' ? (int)$portRaw : 587),
         'secure' => strtolower(trim($secure)),
+      'auth' => $auth,
         'from_email' => $fromEmail,
         'from_name' => (string)(getenv('GP_MAIL_FROM_NAME') ?: APP_NAME),
     ];
@@ -51,10 +56,15 @@ function sendEmail(string $toEmail, string $toName, string $subject, string $htm
     }
 
     $cfg = gp_mailer_config();
-    if ($cfg['host'] === '' || $cfg['username'] === '' || $cfg['password'] === '') {
-        error_log('[GoalPilot] SMTP not configured. Set env GP_SMTP_HOST/GP_SMTP_USERNAME/GP_SMTP_PASSWORD.');
-        return false;
-    }
+  if ($cfg['host'] === '') {
+    error_log('[GoalPilot] SMTP not configured. Set env GP_SMTP_HOST.');
+    return false;
+  }
+
+  if ($cfg['auth'] && ($cfg['username'] === '' || $cfg['password'] === '')) {
+    error_log('[GoalPilot] SMTP auth enabled but credentials missing. Set env GP_SMTP_USERNAME/GP_SMTP_PASSWORD (or set GP_SMTP_AUTH=0 for local debug SMTP).');
+    return false;
+  }
 
     $mail = new PHPMailer(true);
 
@@ -63,9 +73,11 @@ function sendEmail(string $toEmail, string $toName, string $subject, string $htm
 
         $mail->isSMTP();
         $mail->Host = $cfg['host'];
-        $mail->SMTPAuth = true;
-        $mail->Username = $cfg['username'];
-        $mail->Password = $cfg['password'];
+        $mail->SMTPAuth = (bool)$cfg['auth'];
+        if ($cfg['auth']) {
+          $mail->Username = $cfg['username'];
+          $mail->Password = $cfg['password'];
+        }
 
         if ($cfg['secure'] === 'ssl') {
             $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;

@@ -19,10 +19,9 @@ if (!$u || (string)$u['role'] !== 'admin') {
     exit;
 }
 
-$auth = (string)($_SERVER['HTTP_AUTHORIZATION'] ?? '');
 $token = (string)($_POST['token'] ?? '');
 
-if ($auth === '' || $token === '' || $auth !== $token || !verify_csrf($token)) {
+if ($token === '' || !verify_csrf($token)) {
     http_response_code(403);
     echo 'Invalid token.';
     exit;
