@@ -1,107 +1,180 @@
-# GoalPilot - AtomQuest Hackathon 1.0 Submission
+# GoalPilot
 
-**GoalPilot** is a comprehensive, digital Goal Setting & Tracking Portal built to eliminate the fragmentation of manual goal-tracking. It supports the full lifecycle of employee goals—from creation and manager alignment to quarterly check-ins and performance analytics.
+GoalPilot is a goal setting and quarterly performance tracking portal built to replace manual spreadsheets with a structured, role-based workflow. It supports goal creation, manager alignm  ent, quarterly check-ins, analytics dashboards, escalations, and governance logs.
 
----
+This repository is an AtomQuest Hackathon submission.
 
-## 1. System Architecture & Tech Stack
+## Live demo
 
-- **Frontend Interface:** HTML5, Vanilla JavaScript, Tailwind CSS (via CDN)
-  - Designed for a highly responsive, modern, and accessible user experience across all devices.
-  - Interactive components include modals, dynamic progress bars, flash messages, and dropdowns.
-  - Data visualizations powered by **Chart.js**.
-- **Backend Application Layer:** PHP 8.x
-  - Clean, modular architecture separating layout (`header.php`), routing, and business logic (`functions.php`, `ajax.php`).
-- **Database:** MySQL 8.x
-  - Robust relational database using PDO prepared statements to prevent SQL injection.
-- **Security Protocols:**
-  - **CSRF Tokens:** Required for all state-mutating requests (POST).
-  - **XSS Prevention:** Strict HTML escaping on all data outputs (`htmlspecialchars`).
-  - **Authentication:** Password hashing using Bcrypt (`password_hash`).
-  - **RBAC:** Strict Role-Based Access Control enforced at the controller level for all pages.
+- Login page: https://darkseagreen-narwhal-118108.hostingersite.com/login.php
+- Use the demo accounts listed below.
 
----
+## What users can do
 
-## 2. Core Functional Modules (Phase 1 & Phase 2)
+- **Employees**: create a goal sheet (max 8 goals), submit it, and log quarterly achievements (Q1–Q4).
+- **Managers**: review/approve/return employee goal sheets and add check-in comments.
+- **Admins**: configure cycles/windows, manage users/departments, maintain thrust areas, view audit logs, and run escalations.
 
-GoalPilot achieves 100% adherence to all mandatory BRD requirements.
+## Key features
 
-### 2.1 Goal Creation & Logic Engine
-- **Thrust Areas:** Goals are aligned to predefined organizational thrust areas (e.g., Revenue, Safety).
-- **Unit of Measurement (UoM) Engine:** 
-  GoalPilot dynamically adjusts inputs and progress scoring based on the type of goal:
-  1. `Min`: Higher is better (e.g., Revenue targets). Score = `(Actual ÷ Target) × 100`.
-  2. `Max`: Lower is better (e.g., Defect rate). Score = `(Target ÷ Actual) × 100`.
-  3. `Timeline`: Date-based completion. Score drops if the completion date exceeds the target date.
-  4. `Zero`: Zero incidents is the only success criteria. Score is either 100% (if 0) or 0%.
-- **Validation Rules:**
-  - Hard limit of **8 goals** per employee.
-  - Hard minimum weightage of **10%** per goal.
-  - Hard constraint: The sum of all goal weightages **must exactly equal 100%** before submission.
+- **Goal rules engine**
+  - Max **8 goals** per sheet
+  - Min **10%** weightage per goal
+  - Total weightage must be **100%** before submission
+- **UoM-based scoring** (`min`, `max`, `timeline`, `zero`) with automatic progress score calculation
+- **Goal sheet workflow**: `draft → submitted → approved/returned → locked`
+- **Quarterly windows**: check-ins are allowed only when the current quarter window is open
+- **Shared goals**: admins/managers can push a shared goal to many employees; recipients can typically adjust only weightage
+- **Reports + CSV export** and **Analytics dashboards** (Chart.js)
+- **Governance**
+  - `audit_logs`: immutable trail of critical actions
+  - `notifications`: in-app notification feed + email delivery logging
+  - `request_logs`: request profiling (response time + simulated cost)
+- **Escalation engine**: scheduled CLI runner evaluates rules and sends reminders/escalations
 
-### 2.2 Manager Approval Workflows
-- **Review & Inline Editing:** Managers review submitted goals. They can edit targets and weightages inline using AJAX, minimizing friction.
-- **Return for Rework:** Managers can return a goal sheet to the employee, requiring a mandatory "Reason for Return" comment.
-- **Locking:** Once approved, the goal sheet is strictly **Locked**. No further edits can be made to the goals or targets without Admin intervention.
+## Tech stack
 
-### 2.3 Shared Goals (Departmental KPIs)
-- Admins or Managers can push a "Shared Goal" (e.g., "Company Revenue Target") to multiple employees simultaneously.
-- The Title, Thrust Area, and Target are locked for the employee; they can only adjust the *Weightage*.
-- When the primary owner updates the actual achievement for this goal, the progress automatically **syncs to all other employees** who share this goal.
+- **Backend**: PHP 8.x (server-rendered pages + JSON AJAX endpoint)
+- **Database**: MySQL 8.x (PDO prepared statements)
+- **Frontend**: HTML + Vanilla JS + Tailwind CSS (CDN)
+- **Charts**: Chart.js
+- **Email (optional)**: PHPMailer via Composer (SMTP) + a fallback notifier using `mail()`
 
-### 2.4 Quarterly Achievement Tracking
-- **Window Guards:** Achievements can only be entered when the Admin-configured quarterly window (Q1, Q2, Q3, Q4) is currently open.
-- **Status Logging:** Employees log actual numbers/dates and select a status (On Track, Completed, Not Started).
-- **Manager Check-ins:** Managers have a dedicated interface to view Q1-Q4 progress, see the system-calculated progress scores, and write structured, permanent Check-in Comments.
+## Architecture diagram
 
----
+- See `ARCHITECTURE_DIAGRAM.puml` (PlantUML).
 
-## 3. Reporting & Governance (Phase 3)
+## Local setup (XAMPP on Windows)
 
-- **Comprehensive Achievement Report:** A highly filterable data grid showing Employee, Goal, Targets, and Q1-Q4 actuals alongside a calculated **Weighted Overall Score**.
-- **CSV Export:** One-click export to CSV directly from PHP for external HR processing.
-- **Real-Time Completion Dashboard:** Tracks which employees have finalized their goals, and which managers have completed their quarterly check-in comments.
-- **Immutable Audit Trail:** Every single critical action (goal submission, manager approval, admin unlocking, escalation triggering) is permanently logged in the `audit_logs` table with Timestamp, User ID, Action, and IP Address.
+### Prerequisites
 
----
+- XAMPP (Apache + PHP 8.x + MySQL)
+- Composer (only needed for PHPMailer SMTP support)
 
-## 4. Bonus Features Implemented (Phase 5)
+### 1) Place the project
 
-GoalPilot goes above and beyond by implementing complex bonus features required for enterprise governance.
+Copy this folder into your XAMPP htdocs directory:
 
-### 🚀 4.1 Rule-Based Escalation Engine
-A fully configurable rules engine designed to prevent bottlenecks in the performance cycle.
-- **Triggers:** Detects "Goal Not Submitted", "Goal Not Approved", and "Check-in Not Done".
-- **Thresholds:** Admins define how many days past a deadline the escalation should trigger (e.g., *7 days after Q1 closes*).
-- **Execution:** Runs via a scheduled CLI script (`cron/run_escalations.php`).
-- **Logging:** Triggers are logged directly to the Audit Trail.
+`C:\xampp\htdocs\GoalPilot_AtomQuest`
 
-### 📊 4.2 Analytics Dashboard
-A visual reporting interface built with Chart.js.
-- **Status Distribution:** Doughnut chart of the current cycle's goal sheet statuses (Draft vs Submitted vs Locked).
-- **Department Approval Rates:** Bar chart showing the percentage of employees in each department who have approved goals.
-- **Quarterly Check-in Tracking:** Pie chart displaying the completion rate of Manager Check-ins for the active quarter.
+### 2) Create and seed the database
 
----
+Option A (recommended): **phpMyAdmin**
 
-## 5. User Roles & Demo Credentials
+1. Open `http://localhost/phpmyadmin`
+2. Create database: `goalpilot`
+3. Import `schema.sql`
+4. Import `seed.sql`
 
-GoalPilot supports three distinct roles. The login page features a **Quick Login** section to easily swap between these personas during demonstrations.
+Option B: **MySQL CLI**
 
-- **Admin** (`admin@goalpilot.com` / `Admin@123`): Has global oversight. Can configure Goal Cycles, manage Thrust Areas, view all Audit Logs, manage Users, push Shared Goals, and configure Escalation Rules.
-- **Manager** (`manager@goalpilot.com` / `Manager@123`): Approves team goals, writes check-in comments, and views the Team Analytics dashboard.
-- **Employee** (`employee@goalpilot.com` / `Employee@123`): Drafts goals, submits them for review, and enters quarterly achievements.
+```bash
+mysql -u root < schema.sql
+mysql -u root goalpilot < seed.sql
+```
 
----
+### 3) Configure DB connection (if needed)
 
-## 6. Future Integration Roadmap
+Edit `db.php`:
 
-While GoalPilot currently operates flawlessly as a standalone application, its architecture is designed to integrate seamlessly into corporate Microsoft environments.
+- `DB_HOST` (default `127.0.0.1`)
+- `DB_NAME` (default `goalpilot`)
+- `DB_USER` (default `root`)
+- `DB_PASS` (default empty for local XAMPP)
 
-1. **Microsoft Entra ID (Azure AD)**
-   - **SSO:** Implementation of OAuth 2.0 / OIDC for secure employee login.
-   - **Hierarchy Sync:** A nightly background job connecting to the Microsoft Graph API to automatically sync reporting lines and role groups into the local MySQL database.
-2. **Microsoft Teams & Notifications**
-   - **Adaptive Cards:** Utilizing Incoming Webhooks to send interactive summary cards to Managers in MS Teams when an employee submits a goal sheet.
-   - **Deep Linking:** Embedding action buttons inside Teams notifications to link users directly to specific GoalPilot approval screens.
-   - **Graph Mail API:** Automated event-driven email notifications for check-in reminders and escalation warnings.
+### 4) Install PHP dependencies (optional)
+
+PHPMailer is already included via Composer. If you vendor dependencies yourself, run:
+
+```bash
+composer install
+```
+
+### 5) Run the app
+
+1. Start **Apache** and **MySQL** from the XAMPP control panel
+2. Open: `http://localhost/GoalPilot_AtomQuest/`
+
+`index.php` redirects users to the correct dashboard based on role.
+
+## Demo accounts
+
+Seeded users are in `seed.sql`:
+
+- **Admin**: `admin@goalpilot.com` / `Admin@123`
+- **Manager**: `manager@goalpilot.com` / `Manager@123`
+- **Employee**: `employee@goalpilot.com` / `Employee@123`
+
+Other seeded users use `Password@123`.
+
+## Email configuration
+
+GoalPilot supports two ways to send emails:
+
+1) **SMTP (recommended)** via `mailer.php` (PHPMailer)
+
+Configure using environment variables:
+
+- `GP_SMTP_HOST`
+- `GP_SMTP_PORT` (default `587`)
+- `GP_SMTP_USERNAME`
+- `GP_SMTP_PASSWORD`
+- `GP_SMTP_SECURE` (`tls` | `ssl` | `none`)
+- `GP_SMTP_AUTH` (`1` or `0`)
+- `GP_MAIL_FROM_EMAIL` (optional)
+- `GP_MAIL_FROM_NAME` (optional)
+
+2) **Local `mail()` fallback** via `notify.php`
+
+- Controlled by `NOTIFICATIONS_ENABLED` in `notify.php`
+- Always logs notification rows to `notifications` even if email transport is unavailable
+
+Tip: for local testing you can use tools like MailHog / smtp4dev and point SMTP settings to them.
+
+## Scheduled escalations (cron runner)
+
+The CLI script `cron/run_escalations.php` evaluates rules from `escalation_rules` and sends reminder/escalation emails.
+
+Run manually:
+
+```bash
+php C:\xampp\htdocs\GoalPilot_AtomQuest\cron\run_escalations.php
+```
+
+To schedule on Windows, create a **Task Scheduler** task that runs the same command daily.
+
+### Base URL for CLI links (important)
+
+When running from CLI, `db.php` can’t auto-detect the website base URL. Set:
+
+- `GP_BASE_URL` (example: `http://localhost/GoalPilot_AtomQuest`)
+
+This ensures URLs generated inside emails point to the correct site.
+
+## Developer notes (important files)
+
+- `index.php`: role router (redirects to dashboards)
+- `login.php` / `logout.php`: authentication UI + session lifecycle
+- `header.php`: shared layout/navigation and notification dropdown
+- `ajax.php`: single JSON endpoint (`ajax.php?action=...`) for async actions
+- `functions.php`: shared helpers + session bootstrap + request logging
+- `db.php`: DB connection + app constants
+- `reports.php`, `analytics.php`, `completion.php`, `audit.php`: reporting & governance screens
+- `admin_*.php`, `mgr_*.php`, `emp_*.php`: role-specific screens
+- `mailer.php`, `send_email.php`, `mail_tester.php`: SMTP email + admin testing endpoint
+- `schema.sql`, `seed.sql`: database schema + demo dataset
+
+## Security baseline
+
+- **Authentication**: bcrypt password hashes (`password_hash` / `password_verify`)
+- **Sessions**: secure cookie defaults (HttpOnly, SameSite=Lax; Secure when HTTPS)
+- **CSRF**: required for state-mutating POST actions
+- **RBAC**: role checks enforced before protected actions/pages
+- **SQL injection defense**: PDO prepared statements
+- **XSS defense**: output escaping helper (`h()`)
+
+## Troubleshooting
+
+- **DB connection error**: verify MySQL is running, database `goalpilot` exists, and credentials in `db.php` are correct.
+- **Blank page / 500**: check Apache/PHP error log (`C:\xampp\php\logs\php_error_log`).
+- **Email not sending**: set `GP_SMTP_HOST` (SMTP) or ensure local `mail()` transport works; notifications will still be recorded in the DB.
